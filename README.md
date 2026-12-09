@@ -1,1 +1,656 @@
-# MetaTrader-5.
+
+MetaTrader-5.1/
+│
+├── README.md
+├── LICENSE
+├── go.mod
+├── go.sum
+├── Makefile
+├── .gitignore
+├── .gitattributes
+├── .env.example
+├── .gitleaksignore
+├── .editorconfig
+├── .golangci.yml
+├── .air.toml
+│
+├── cmd/
+│   └── mt5-intelligence/
+│       └── main.go
+│
+├── internal/
+│   │
+│   ├── app/
+│   │   ├── application.go
+│   │   ├── lifecycle.go
+│   │   ├── startup.go
+│   │   ├── shutdown.go
+│   │   └── health.go
+│   │
+│   ├── config/
+│   │   ├── loader.go
+│   │   ├── validator.go
+│   │   ├── defaults.go
+│   │   ├── environment.go
+│   │   └── schema.go
+│   │
+│   ├── contracts/
+│   │   ├── market_data.go
+│   │   ├── symbol.go
+│   │   ├── timeframe.go
+│   │   ├── account.go
+│   │   ├── position.go
+│   │   ├── order.go
+│   │   ├── chart.go
+│   │   ├── drawing.go
+│   │   ├── signal.go
+│   │   ├── risk.go
+│   │   ├── execution.go
+│   │   └── event.go
+│   │
+│   ├── core/
+│   │   ├── errors/
+│   │   │   ├── errors.go
+│   │   │   ├── codes.go
+│   │   │   └── classification.go
+│   │   ├── identity/
+│   │   │   ├── identifiers.go
+│   │   │   └── correlation.go
+│   │   ├── clock/
+│   │   │   └── clock.go
+│   │   ├── events/
+│   │   │   ├── event.go
+│   │   │   ├── publisher.go
+│   │   │   └── subscriber.go
+│   │   ├── lifecycle/
+│   │   │   └── state.go
+│   │   └── validation/
+│   │       ├── common.go
+│   │       └── invariants.go
+│   │
+│   ├── bridge/
+│   │   ├── server/
+│   │   │   ├── server.go
+│   │   │   ├── listener.go
+│   │   │   ├── connection.go
+│   │   │   └── shutdown.go
+│   │   ├── protocol/
+│   │   │   ├── envelope.go
+│   │   │   ├── message.go
+│   │   │   ├── version.go
+│   │   │   ├── encoder.go
+│   │   │   ├── decoder.go
+│   │   │   ├── framing.go
+│   │   │   ├── limits.go
+│   │   │   └── errors.go
+│   │   ├── authentication/
+│   │   │   ├── token.go
+│   │   │   ├── handshake.go
+│   │   │   └── authorization.go
+│   │   ├── sessions/
+│   │   │   ├── manager.go
+│   │   │   ├── session.go
+│   │   │   └── heartbeat.go
+│   │   ├── routing/
+│   │   │   ├── router.go
+│   │   │   ├── registry.go
+│   │   │   └── handlers.go
+│   │   ├── commands/
+│   │   │   ├── command.go
+│   │   │   ├── dispatcher.go
+│   │   │   └── timeout.go
+│   │   └── reconciliation/
+│   │       ├── state.go
+│   │       └── reconciler.go
+│   │
+│   ├── mt5/
+│   │   ├── connection/
+│   │   │   ├── client.go
+│   │   │   ├── status.go
+│   │   │   └── recovery.go
+│   │   ├── terminal/
+│   │   │   ├── information.go
+│   │   │   ├── capabilities.go
+│   │   │   └── status.go
+│   │   ├── symbols/
+│   │   │   ├── catalog.go
+│   │   │   ├── metadata.go
+│   │   │   ├── specifications.go
+│   │   │   └── validation.go
+│   │   ├── marketdata/
+│   │   │   ├── ticks.go
+│   │   │   ├── candles.go
+│   │   │   ├── depth.go
+│   │   │   ├── subscriptions.go
+│   │   │   ├── timestamps.go
+│   │   │   └── validation.go
+│   │   ├── history/
+│   │   │   ├── requests.go
+│   │   │   ├── retrieval.go
+│   │   │   ├── pagination.go
+│   │   │   ├── integrity.go
+│   │   │   └── gaps.go
+│   │   ├── indicators/
+│   │   │   ├── registry.go
+│   │   │   ├── requests.go
+│   │   │   └── results.go
+│   │   ├── account/
+│   │   │   ├── information.go
+│   │   │   ├── permissions.go
+│   │   │   └── margin.go
+│   │   └── terminal_events/
+│   │       ├── events.go
+│   │       └── subscriptions.go
+│   │
+│   ├── analysis/
+│   │   ├── candles/
+│   │   │   ├── normalization.go
+│   │   │   └── patterns.go
+│   │   ├── swings/
+│   │   │   ├── detection.go
+│   │   │   └── validation.go
+│   │   ├── structure/
+│   │   │   ├── bos.go
+│   │   │   ├── choch.go
+│   │   │   ├── market_structure.go
+│   │   │   └── structure_validation.go
+│   │   ├── trend/
+│   │   │   ├── direction.go
+│   │   │   ├── strength.go
+│   │   │   └── trend_validation.go
+│   │   ├── levels/
+│   │   │   ├── support_resistance.go
+│   │   │   ├── supply_demand.go
+│   │   │   └── level_strength.go
+│   │   ├── trendlines/
+│   │   │   ├── detection.go
+│   │   │   ├── validation.go
+│   │   │   └── projections.go
+│   │   ├── liquidity/
+│   │   │   ├── pools.go
+│   │   │   ├── sweeps.go
+│   │   │   ├── equal_highs_lows.go
+│   │   │   └── liquidity_validation.go
+│   │   ├── orderblocks/
+│   │   │   ├── detection.go
+│   │   │   ├── mitigation.go
+│   │   │   ├── invalidation.go
+│   │   │   └── scoring.go
+│   │   ├── fairvaluegaps/
+│   │   │   ├── detection.go
+│   │   │   ├── mitigation.go
+│   │   │   └── validation.go
+│   │   ├── priceaction/
+│   │   │   ├── patterns.go
+│   │   │   ├── rejection.go
+│   │   │   └── confirmation.go
+│   │   ├── fibonacci/
+│   │   │   ├── retracement.go
+│   │   │   ├── extension.go
+│   │   │   └── confluence.go
+│   │   ├── gann/
+│   │   │   ├── angles.go
+│   │   │   └── levels.go
+│   │   ├── elliott/
+│   │   │   ├── waves.go
+│   │   │   ├── rules.go
+│   │   │   └── validation.go
+│   │   ├── marketprofile/
+│   │   │   ├── volume_profile.go
+│   │   │   ├── value_area.go
+│   │   │   └── point_of_control.go
+│   │   ├── sessions/
+│   │   │   ├── session.go
+│   │   │   ├── trading_windows.go
+│   │   │   └── session_levels.go
+│   │   ├── momentum/
+│   │   │   ├── calculations.go
+│   │   │   └── divergence.go
+│   │   ├── volatility/
+│   │   │   ├── measurements.go
+│   │   │   └── regime.go
+│   │   ├── multi_timeframe/
+│   │   │   ├── alignment.go
+│   │   │   ├── aggregation.go
+│   │   │   └── conflicts.go
+│   │   ├── regime/
+│   │   │   ├── classification.go
+│   │   │   └── transitions.go
+│   │   ├── confluence/
+│   │   │   ├── factors.go
+│   │   │   ├── scoring.go
+│   │   │   └── conflicts.go
+│   │   ├── scenarios/
+│   │   │   ├── bullish.go
+│   │   │   ├── bearish.go
+│   │   │   ├── neutral.go
+│   │   │   └── invalidation.go
+│   │   ├── precision/
+│   │   │   ├── entry_zones.go
+│   │   │   ├── exit_zones.go
+│   │   │   ├── stop_levels.go
+│   │   │   └── target_levels.go
+│   │   └── evidence/
+│   │       ├── evidence.go
+│   │       ├── trace.go
+│   │       └── explanation.go
+│   │
+│   ├── signals/
+│   │   ├── engine/
+│   │   │   ├── engine.go
+│   │   │   └── pipeline.go
+│   │   ├── scoring/
+│   │   │   ├── score.go
+│   │   │   └── weights.go
+│   │   ├── entry/
+│   │   │   ├── conditions.go
+│   │   │   └── confirmation.go
+│   │   ├── exit/
+│   │   │   ├── conditions.go
+│   │   │   └── invalidation.go
+│   │   ├── validation/
+│   │   │   ├── validator.go
+│   │   │   └── conflicts.go
+│   │   ├── lifecycle/
+│   │   │   ├── state.go
+│   │   │   └── transitions.go
+│   │   ├── expiry/
+│   │   │   └── expiry.go
+│   │   └── decision/
+│   │       ├── decision.go
+│   │       └── explanation.go
+│   │
+│   ├── risk/
+│   │   ├── manager/
+│   │   │   └── manager.go
+│   │   ├── sizing/
+│   │   │   ├── position_size.go
+│   │   │   └── calculations.go
+│   │   ├── exposure/
+│   │   │   ├── account_exposure.go
+│   │   │   └── portfolio_exposure.go
+│   │   ├── limits/
+│   │   │   ├── daily_loss.go
+│   │   │   ├── drawdown.go
+│   │   │   └── trade_limits.go
+│   │   ├── margin/
+│   │   │   └── margin_validation.go
+│   │   ├── correlation/
+│   │   │   └── correlation.go
+│   │   ├── validation/
+│   │   │   └── pre_trade.go
+│   │   └── emergency/
+│   │       └── stop_all.go
+│   │
+│   ├── execution/
+│   │   ├── orders/
+│   │   │   ├── request.go
+│   │   │   ├── validator.go
+│   │   │   ├── router.go
+│   │   │   └── manager.go
+│   │   ├── positions/
+│   │   │   ├── manager.go
+│   │   │   ├── reconciliation.go
+│   │   │   └── state.go
+│   │   ├── fills/
+│   │   │   └── fill.go
+│   │   ├── protection/
+│   │   │   ├── stop_loss.go
+│   │   │   ├── take_profit.go
+│   │   │   ├── trailing_stop.go
+│   │   │   └── break_even.go
+│   │   ├── partial/
+│   │   │   └── partial_close.go
+│   │   ├── idempotency/
+│   │   │   └── keys.go
+│   │   └── journal/
+│   │       └── journal.go
+│   │
+│   ├── chart/
+│   │   ├── adapter/
+│   │   │   └── bridge_adapter.go
+│   │   ├── commands/
+│   │   │   ├── create.go
+│   │   │   ├── update.go
+│   │   │   ├── delete.go
+│   │   │   └── select.go
+│   │   ├── drawings/
+│   │   │   ├── drawing.go
+│   │   │   ├── line.go
+│   │   │   ├── channel.go
+│   │   │   ├── fibonacci.go
+│   │   │   ├── gann.go
+│   │   │   ├── elliott.go
+│   │   │   ├── rectangle.go
+│   │   │   ├── arrow.go
+│   │   │   ├── label.go
+│   │   │   └── text.go
+│   │   ├── layers/
+│   │   │   └── layers.go
+│   │   ├── identity/
+│   │   │   └── object_identity.go
+│   │   ├── reconciliation/
+│   │   │   └── chart_state.go
+│   │   ├── annotations/
+│   │   │   └── annotations.go
+│   │   └── validation/
+│   │       └── drawing_validation.go
+│   │
+│   ├── panel/
+│   │   ├── controller/
+│   │   │   └── controller.go
+│   │   ├── tools/
+│   │   │   ├── catalog.go
+│   │   │   └── permissions.go
+│   │   ├── commands/
+│   │   │   └── dispatch.go
+│   │   └── state/
+│   │       └── state.go
+│   │
+│   ├── telegram/
+│   │   ├── client/
+│   │   │   └── client.go
+│   │   ├── notifications/
+│   │   │   ├── notifier.go
+│   │   │   └── formatter.go
+│   │   ├── commands/
+│   │   │   ├── handler.go
+│   │   │   └── parser.go
+│   │   ├── authorization/
+│   │   │   └── access_control.go
+│   │   ├── delivery/
+│   │   │   ├── outbox.go
+│   │   │   └── retry.go
+│   │   └── audit/
+│   │       └── audit.go
+│   │
+│   ├── storage/
+│   │   ├── database/
+│   │   │   ├── connection.go
+│   │   │   └── transactions.go
+│   │   ├── repositories/
+│   │   │   ├── candles.go
+│   │   │   ├── signals.go
+│   │   │   ├── trades.go
+│   │   │   ├── drawings.go
+│   │   │   └── events.go
+│   │   ├── migrations/
+│   │   │   └── runner.go
+│   │   ├── integrity/
+│   │   │   └── checks.go
+│   │   ├── backup/
+│   │   │   └── backup.go
+│   │   └── recovery/
+│   │       └── recovery.go
+│   │
+│   ├── backtesting/
+│   │   ├── engine/
+│   │   │   └── engine.go
+│   │   ├── replay/
+│   │   │   └── replay.go
+│   │   ├── simulation/
+│   │   │   ├── execution.go
+│   │   │   ├── spread.go
+│   │   │   ├── commission.go
+│   │   │   └── slippage.go
+│   │   ├── metrics/
+│   │   │   └── metrics.go
+│   │   ├── walkforward/
+│   │   │   └── validation.go
+│   │   └── reports/
+│   │       └── report.go
+│   │
+│   ├── evaluation/
+│   │   ├── calibration/
+│   │   │   └── calibration.go
+│   │   ├── false_signals/
+│   │   │   └── analysis.go
+│   │   ├── out_of_sample/
+│   │   │   └── evaluation.go
+│   │   ├── regime_robustness/
+│   │   │   └── robustness.go
+│   │   ├── drift/
+│   │   │   └── detection.go
+│   │   └── reports/
+│   │       └── report.go
+│   │
+│   ├── monitoring/
+│   │   ├── health/
+│   │   │   └── health.go
+│   │   ├── heartbeat/
+│   │   │   └── heartbeat.go
+│   │   ├── metrics/
+│   │   │   └── metrics.go
+│   │   ├── logging/
+│   │   │   └── logging.go
+│   │   ├── watchdog/
+│   │   │   └── watchdog.go
+│   │   └── diagnostics/
+│   │       └── diagnostics.go
+│   │
+│   └── security/
+│       ├── secrets/
+│       │   └── provider.go
+│       ├── authentication/
+│       │   └── authentication.go
+│       ├── authorization/
+│       │   └── authorization.go
+│       ├── audit/
+│       │   └── audit.go
+│       ├── input/
+│       │   └── validation.go
+│       └── transport/
+│           └── local_only.go
+│
+├── mql5/
+│   ├── Experts/
+│   │   ├── MT5IntelligenceBridge.mq5
+│   │   └── MT5IntelligencePanel.mq5
+│   │
+│   ├── Include/
+│   │   └── MT5Intelligence/
+│   │       ├── Bridge/
+│   │       │   ├── Protocol.mqh
+│   │       │   ├── Transport.mqh
+│   │       │   ├── Authentication.mqh
+│   │       │   ├── MessageParser.mqh
+│   │       │   └── CommandRouter.mqh
+│   │       ├── Terminal/
+│   │       │   ├── TerminalInfo.mqh
+│   │       │   ├── AccountInfo.mqh
+│   │       │   ├── SymbolInfo.mqh
+│   │       │   └── MarketData.mqh
+│   │       ├── Chart/
+│   │       │   ├── ChartContext.mqh
+│   │       │   ├── ChartCoordinates.mqh
+│   │       │   ├── ChartEvents.mqh
+│   │       │   └── ChartState.mqh
+│   │       ├── Objects/
+│   │       │   ├── ObjectFactory.mqh
+│   │       │   ├── ObjectManager.mqh
+│   │       │   ├── ObjectSelection.mqh
+│   │       │   ├── ObjectEditing.mqh
+│   │       │   ├── ObjectLifecycle.mqh
+│   │       │   └── ObjectValidation.mqh
+│   │       ├── Drawing/
+│   │       │   ├── Lines.mqh
+│   │       │   ├── Channels.mqh
+│   │       │   ├── Fibonacci.mqh
+│   │       │   ├── Gann.mqh
+│   │       │   ├── Elliott.mqh
+│   │       │   ├── Shapes.mqh
+│   │       │   ├── Arrows.mqh
+│   │       │   └── Labels.mqh
+│   │       ├── Interaction/
+│   │       │   ├── MouseEvents.mqh
+│   │       │   ├── KeyboardEvents.mqh
+│   │       │   ├── DragDrop.mqh
+│   │       │   ├── Resize.mqh
+│   │       │   └── Selection.mqh
+│   │       ├── Panel/
+│   │       │   ├── PanelCore.mqh
+│   │       │   ├── Toolbar.mqh
+│   │       │   ├── ToolCatalog.mqh
+│   │       │   ├── ToolSettings.mqh
+│   │       │   └── PanelEvents.mqh
+│   │       └── Execution/
+│   │           ├── TradeRequests.mqh
+│   │           ├── TradeValidation.mqh
+│   │           └── TradeResults.mqh
+│   │
+│   ├── Indicators/
+│   │   └── MT5IntelligenceOverlay.mq5
+│   │
+│   ├── Scripts/
+│   │   ├── BridgeDiagnostic.mq5
+│   │   ├── ChartObjectDiagnostic.mq5
+│   │   └── MarketDataDiagnostic.mq5
+│   │
+│   └── Tests/
+│       ├── BridgeProtocolTests.mq5
+│       ├── ChartObjectTests.mq5
+│       └── InteractionTests.mq5
+│
+├── config/
+│   ├── default.yaml
+│   ├── symbols.yaml
+│   ├── timeframes.yaml
+│   ├── analysis.yaml
+│   ├── confluence.yaml
+│   ├── signals.yaml
+│   ├── risk.yaml
+│   ├── execution.yaml
+│   ├── bridge.yaml
+│   ├── chart.yaml
+│   ├── panel.yaml
+│   ├── telegram.yaml
+│   ├── storage.yaml
+│   ├── backtesting.yaml
+│   ├── evaluation.yaml
+│   ├── monitoring.yaml
+│   └── security.yaml
+│
+├── migrations/
+│   ├── 000001_initial_schema.up.sql
+│   ├── 000001_initial_schema.down.sql
+│   ├── 000002_market_data.up.sql
+│   ├── 000002_market_data.down.sql
+│   ├── 000003_analysis.up.sql
+│   ├── 000003_analysis.down.sql
+│   ├── 000004_signals.up.sql
+│   ├── 000004_signals.down.sql
+│   ├── 000005_execution.up.sql
+│   └── 000005_execution.down.sql
+│
+├── api/
+│   └── bridge/
+│       ├── protocol.schema.json
+│       ├── message.schema.json
+│       └── compatibility.md
+│
+├── docs/
+│   ├── PROJECT_SPECIFICATION.md
+│   ├── ARCHITECTURE.md
+│   ├── ENGINEERING_RULES.md
+│   ├── MODULE_RESPONSIBILITY_MATRIX.md
+│   ├── DEPENDENCY_RULES.md
+│   ├── DATA_SOURCE_POLICY.md
+│   ├── BRIDGE_PROTOCOL.md
+│   ├── BRIDGE_THREAT_MODEL.md
+│   ├── MT5_NATIVE_CHART_SPECIFICATION.md
+│   ├── CHART_INTERACTION_SPECIFICATION.md
+│   ├── ANALYSIS_ENGINE_SPECIFICATION.md
+│   ├── SIGNAL_LIFECYCLE.md
+│   ├── RISK_POLICY.md
+│   ├── EXECUTION_POLICY.md
+│   ├── TELEGRAM_SECURITY.md
+│   ├── STORAGE_SPECIFICATION.md
+│   ├── BACKTEST_VALIDATION.md
+│   ├── EVALUATION_POLICY.md
+│   ├── OBSERVABILITY.md
+│   ├── TEST_STRATEGY.md
+│   ├── RELEASE_POLICY.md
+│   ├── IMPLEMENTATION_ROADMAP.md
+│   ├── FILE_MANIFEST.md
+│   └── decisions/
+│       ├── ADR-0001-GO-MQL5-ARCHITECTURE.md
+│       ├── ADR-0002-LOCAL-BRIDGE-TRANSPORT.md
+│       ├── ADR-0003-MARKET-DATA-OWNERSHIP.md
+│       ├── ADR-0004-NATIVE-CHART-OWNERSHIP.md
+│       └── ADR-0005-EXECUTION-SAFETY.md
+│
+├── scripts/
+│   ├── build.ps1
+│   ├── test.ps1
+│   ├── lint.ps1
+│   ├── verify.ps1
+│   ├── validate-config.ps1
+│   ├── validate-manifest.ps1
+│   ├── mt5-terminal-check.ps1
+│   ├── mt5-bridge-check.ps1
+│   ├── mt5-chart-check.ps1
+│   └── release-check.ps1
+│
+├── tests/
+│   ├── unit/
+│   │   ├── core/
+│   │   ├── bridge/
+│   │   ├── analysis/
+│   │   ├── signals/
+│   │   ├── risk/
+│   │   ├── execution/
+│   │   ├── chart/
+│   │   ├── storage/
+│   │   └── security/
+│   ├── integration/
+│   │   ├── bridge/
+│   │   ├── mt5/
+│   │   ├── chart/
+│   │   ├── telegram/
+│   │   └── storage/
+│   ├── contract/
+│   │   ├── go_protocol_test.go
+│   │   └── mql5_protocol_cases.json
+│   ├── regression/
+│   ├── property/
+│   ├── fuzz/
+│   ├── performance/
+│   ├── recovery/
+│   ├── security/
+│   ├── acceptance/
+│   └── fixtures/
+│
+├── testdata/
+│   ├── market_data/
+│   ├── protocol_messages/
+│   ├── chart_objects/
+│   ├── expected_analysis/
+│   └── backtest_scenarios/
+│
+├── deployments/
+│   ├── windows/
+│   │   ├── install.ps1
+│   │   ├── uninstall.ps1
+│   │   ├── service-install.ps1
+│   │   └── service-remove.ps1
+│   └── examples/
+│       └── service-config.yaml
+│
+├── .github/
+│   ├── CODEOWNERS
+│   ├── pull_request_template.md
+│   ├── ISSUE_TEMPLATE/
+│   └── workflows/
+│       ├── ci.yml
+│       ├── go-quality.yml
+│       ├── security.yml
+│       ├── dependency-audit.yml
+│       ├── integration.yml
+│       └── release.yml
+│
+└── artifacts/
+    ├── reports/
+    ├── diagnostics/
+    ├── logs/
+    ├── backtests/
+    └── exports/
