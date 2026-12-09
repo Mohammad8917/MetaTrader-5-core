@@ -89,16 +89,12 @@ func Detect(candles []contracts.Candle, atr, price float64, limitPerSide int) ([
 			!finite(sizeATR) || !finite(distanceATR) || !finite(filledPct) {
 			return nil, fmt.Errorf("gap at candle %d produced a non-finite measurement", i)
 		}
-		gap := Gap{
-			Direction:   direction,
-			Low:         gap.Low,
-			High:        gap.High,
-			Time:        candles[i-1].Time.UTC(),
-			CandlesAgo:  last - (i - 1),
-			FilledPct:   filledPct,
-			SizeATR:     sizeATR,
-			DistanceATR: distanceATR,
-		}
+		gap.Direction = direction
+		gap.Time = candles[i-1].Time.UTC()
+		gap.CandlesAgo = last - (i - 1)
+		gap.FilledPct = filledPct
+		gap.SizeATR = sizeATR
+		gap.DistanceATR = distanceATR
 		if direction == DirectionBullish {
 			bullish = append(bullish, gap)
 		} else {
