@@ -145,9 +145,6 @@ func HurstExponent(closes []float64) float64 {
 		covariance += (xs[i] - meanX) * (ys[i] - meanY)
 		variance += (xs[i] - meanX) * (xs[i] - meanX)
 	}
-	if variance == 0 {
-		return math.NaN()
-	}
 	value := 0.5 + covariance/variance
 	if !finite(value) {
 		return math.NaN()
