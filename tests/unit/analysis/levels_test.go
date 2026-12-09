@@ -107,7 +107,7 @@ func TestDetectReturnsEmptyForNoSwingPoints(t *testing.T) {
 	}
 }
 
-func TestDetectRejectsInvalidInputs(t *testing.T) {
+func TestLevelsRejectsInvalidInputs(t *testing.T) {
 	valid := []swings.Swing{{Index: 1, Price: 100, High: true}}
 	cases := []struct {
 		name      string
