@@ -59,3 +59,43 @@ func TestDMIRejectsInvalidLengthsAndInputs(t *testing.T) {
 		t.Fatal("expected non-finite OHLC error")
 	}
 }
+
+func TestDMIMatchesSourceSteadyDowntrend(t *testing.T) {
+	const n = 40
+	high, low, close := make([]float64, n), make([]float64, n), make([]float64, n)
+	for i := range close {
+		close[i] = 200 - float64(i)
+		high[i], low[i] = close[i]+0.5, close[i]-0.5
+	}
+	plus, minus, adx, err := trend.DMI(high, low, close, 5, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if minus[n-1] <= plus[n-1] || math.Abs(adx[n-1]-100) > 1e-9 {
+		t.Fatalf("downtrend DMI +DI=%v -DI=%v ADX=%v", plus[n-1], minus[n-1], adx[n-1])
+	}
+}
+
+func TestDMIHandlesZeroDirectionalMovement(t *testing.T) {
+	const n = 8
+	high, low, close := make([]float64, n), make([]float64, n), make([]float64, n)
+	for i := range close {
+		high[i], low[i], close[i] = 101, 99, 100
+	}
+	plus, minus, adx, err := trend.DMI(high, low, close, 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plus[n-1] != 0 || minus[n-1] != 0 || adx[n-1] != 0 {
+		t.Fatalf("flat DMI +DI=%v -DI=%v ADX=%v", plus[n-1], minus[n-1], adx[n-1])
+	}
+}
+
+func TestDMIRejectsOverflowedTrueRangeSeed(t *testing.T) {
+	high := []float64{1e308, 1e308, 1e308}
+	low := []float64{0, 0, 0}
+	close := []float64{5e307, 5e307, 5e307}
+	if _, _, _, err := trend.DMI(high, low, close, 2, 1); err == nil {
+		t.Fatal("expected overflowed average true range seed error")
+	}
+}
