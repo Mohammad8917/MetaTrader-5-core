@@ -51,8 +51,14 @@ func Describe(candle contracts.Candle, previous *contracts.Candle, atr float64) 
 	body := math.Abs(candle.Close - candle.Open)
 	upper := candle.High - math.Max(candle.Open, candle.Close)
 	lower := math.Min(candle.Open, candle.Close) - candle.Low
+	if !finite(span) || !finite(body) || !finite(upper) || !finite(lower) {
+		return Shape{}, fmt.Errorf("candle geometry overflows float64")
+	}
 	if atr > 0 {
 		shape.RangeATR = span / atr
+		if !finite(shape.RangeATR) {
+			return Shape{}, fmt.Errorf("candle range divided by ATR is not finite")
+		}
 	}
 	if !(span > 0) {
 		return shape, nil
