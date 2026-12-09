@@ -133,6 +133,8 @@ func HurstExponent(closes []float64) float64 {
 	if len(xs) < 2 {
 		return math.NaN()
 	}
+	// xs are logarithms of distinct powers-of-two scales, so their variance
+	// is positive whenever at least two usable scales exist.
 	var meanX, meanY float64
 	for i := range xs {
 		meanX += xs[i]
