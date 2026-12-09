@@ -156,7 +156,7 @@ func TestValidateDrawingsEnforcesZoneLifecycleAndLatestClose(t *testing.T) {
 		}},
 		{"broken needs end", func(d *drawings.Drawing) { d.State = statePointer(drawings.ZoneBroken) }},
 		{"unknown state", func(d *drawings.Drawing) { d.State = statePointer("pending") }},
-		{"supply already broken", func(d *drawings.Drawing) { d.State = statePointer(drawings.ZoneFresh); d.High = floatPointer(99) }},
+		{"supply already broken", func(d *drawings.Drawing) { d.State = statePointer(drawings.ZoneFresh); d.Low = floatPointer(95); d.High = floatPointer(99) }},
 		{"demand already broken", func(d *drawings.Drawing) {
 			d.Kind = drawings.KindDemand
 			d.State = statePointer(drawings.ZoneTested)
