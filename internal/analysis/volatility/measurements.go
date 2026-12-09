@@ -26,6 +26,9 @@ func WilderMovingAverage(values []float64, length int) ([]float64, error) {
 			value = current/float64(length) + (1-1/float64(length))*value
 		default:
 			sum += current
+			if !finite(sum) {
+				return nil, fmt.Errorf("seed sum overflows at value %d", i)
+			}
 			count++
 			if count == length {
 				value = sum / float64(length)
