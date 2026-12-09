@@ -125,3 +125,33 @@ func TestDescribeCandleRejectsOverflowedGeometryAndATRRatio(t *testing.T) {
 		t.Fatal("expected overflowed range/ATR error")
 	}
 }
+
+func TestDescribeCandleFindsOutsideBarWithoutEngulfing(t *testing.T) {
+	previous := patternCandle(100, 102, 98, 101)
+	current := patternCandle(99, 105, 95, 102)
+	got, err := candles.Describe(current, &previous, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Pattern != "outside bar" {
+		t.Fatalf("outside bar pattern = %q", got.Pattern)
+	}
+}
+
+func TestDescribeCandleRejectsOpenAndCloseOutsideRange(t *testing.T) {
+	valid := patternCandle(1, 3, 0, 2)
+	cases := []contracts.Candle{
+		{Open: -1, High: 3, Low: 0, Close: 2},
+		{Open: 4, High: 3, Low: 0, Close: 2},
+		{Open: 1, High: 3, Low: 0, Close: -1},
+		{Open: 1, High: 3, Low: 0, Close: 4},
+	}
+	for i, bad := range cases {
+		if _, err := candles.Describe(bad, nil, 1); err == nil {
+			t.Errorf("case %d: expected invalid OHLC range error", i)
+		}
+	}
+	if _, err := candles.Describe(valid, nil, 1); err != nil {
+		t.Fatalf("valid candle rejected: %v", err)
+	}
+}
