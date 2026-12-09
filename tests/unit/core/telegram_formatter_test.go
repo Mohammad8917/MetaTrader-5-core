@@ -74,3 +74,14 @@ func TestProfitSummaryFormatsSimulationAndSincePeriod(t *testing.T) {
 		t.Fatal("trades closed before the period should be excluded")
 	}
 }
+
+func TestProfitSummaryUsesZeroFactorWhenNoGrossProfitOrLoss(t *testing.T) {
+	summary, ok := notifications.ProfitSummary(notifications.Snapshot{
+		Pair: "EURUSD", Quote: "USD",
+		Trades: []notifications.Trade{{Status: "FILLED", Profit: 0.01, ProfitValue: 0}},
+	}, time.Time{})
+	want := "PAIR: EURUSD\nTrades: 1 (1 wins, 0 losses, 100.0%)\nProfit: 0.00 USD\nProfit factor: 0.00"
+	if !ok || summary != want {
+		t.Fatalf("summary=%q ok=%v, want %q", summary, ok, want)
+	}
+}
