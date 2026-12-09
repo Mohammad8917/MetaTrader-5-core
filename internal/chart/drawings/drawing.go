@@ -33,15 +33,15 @@ const (
 // Drawing is a time-bounded chart annotation. Zone-like drawings use Low and
 // High; levels and markers use Price. State applies only to supply/demand.
 type Drawing struct {
-	ID        string    `json:"id"`
-	Kind      Kind      `json:"kind"`
-	Label     string    `json:"label"`
-	Bias      Bias      `json:"bias"`
-	Timeframe string    `json:"timeframe"`
-	From      string    `json:"from"`
-	To        *string   `json:"to,omitempty"`
-	Price     *float64  `json:"price,omitempty"`
-	Low       *float64  `json:"low,omitempty"`
-	High      *float64  `json:"high,omitempty"`
+	ID        string     `json:"id"`
+	Kind      Kind       `json:"kind"`
+	Label     string     `json:"label"`
+	Bias      Bias       `json:"bias"`
+	Timeframe string     `json:"timeframe"`
+	From      string     `json:"from"`
+	To        *string    `json:"to,omitempty"`
+	Price     *float64   `json:"price,omitempty"`
+	Low       *float64   `json:"low,omitempty"`
+	High      *float64   `json:"high,omitempty"`
 	State     *ZoneState `json:"state,omitempty"`
 }
