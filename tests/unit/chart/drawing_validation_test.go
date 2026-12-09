@@ -22,8 +22,8 @@ func levelDrawing(id string) drawings.Drawing {
 	return drawings.Drawing{ID: id, Kind: drawings.KindLevel, Label: "support", Bias: drawings.BiasBullish, Timeframe: "M15", From: "2026-12-01T10:00:00Z", Price: floatPointer(99)}
 }
 
-func floatPointer(value float64) *float64 { return &value }
-func stringPointer(value string) *string { return &value }
+func floatPointer(value float64) *float64                       { return &value }
+func stringPointer(value string) *string                        { return &value }
 func statePointer(value drawings.ZoneState) *drawings.ZoneState { return &value }
 
 func TestValidateDrawingsNormalizesLevelAndHigherTimeframe(t *testing.T) {
@@ -32,13 +32,19 @@ func TestValidateDrawingsNormalizesLevelAndHigherTimeframe(t *testing.T) {
 	input.Label = strings.Repeat("界", 30)
 	input.From = "2026-12-01T10:00:00+02:00"
 	kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{input}, drawingContext())
-	if err != nil { t.Fatal(err) }
-	if len(dropped) != 0 || len(kept) != 1 { t.Fatalf("kept=%#v dropped=%v", kept, dropped) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dropped) != 0 || len(kept) != 1 {
+		t.Fatalf("kept=%#v dropped=%v", kept, dropped)
+	}
 	got := kept[0]
 	if got.ID != "level-1" || got.Kind != drawings.KindLevel || got.Bias != drawings.BiasNeutral || got.Timeframe != "h1" || got.From != "2026-12-01T08:00:00Z" || got.Price == nil || got.Low != nil || got.High != nil || got.State != nil {
 		t.Fatalf("normalized drawing = %#v", got)
 	}
-	if len([]rune(got.Label)) != 24 { t.Fatalf("label rune length = %d", len([]rune(got.Label))) }
+	if len([]rune(got.Label)) != 24 {
+		t.Fatalf("label rune length = %d", len([]rune(got.Label)))
+	}
 }
 
 func TestValidateDrawingsKeepsValidZonesAndSwapsBounds(t *testing.T) {
@@ -46,7 +52,9 @@ func TestValidateDrawingsKeepsValidZonesAndSwapsBounds(t *testing.T) {
 	demand := drawings.Drawing{ID: "demand", Kind: drawings.KindDemand, Label: "demand", Bias: drawings.BiasBullish, Timeframe: "H1", From: "2026-12-01T09:00:00Z", Low: floatPointer(190), High: floatPointer(195), State: statePointer(drawings.ZoneTested)}
 	broken := drawings.Drawing{ID: "broken", Kind: drawings.KindSupply, Label: "broken", Timeframe: "M15", From: "2026-12-01T10:00:00Z", To: stringPointer("2026-12-01T11:30:00Z"), Low: floatPointer(106), High: floatPointer(102), State: statePointer(drawings.ZoneBroken)}
 	kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{supply, demand, broken}, drawingContext())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(kept) != 3 || len(dropped) != 0 || *kept[2].Low != 102 || *kept[2].High != 106 {
 		t.Fatalf("kept=%#v dropped=%v", kept, dropped)
 	}
@@ -58,14 +66,21 @@ func TestValidateDrawingsDropsDuplicateIDsZonesAndOverLimit(t *testing.T) {
 	duplicateZone := first
 	duplicateZone.ID = "zone-b"
 	kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{first, duplicateID, duplicateZone}, drawingContext())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(kept) != 1 || len(dropped) != 2 || !strings.Contains(dropped[0], "id") || !strings.Contains(dropped[1], "same zone") {
 		t.Fatalf("kept=%#v dropped=%v", kept, dropped)
 	}
 	input := make([]drawings.Drawing, 21)
-	for i := range input { input[i] = levelDrawing(fmt.Sprintf("level-%d", i)); input[i].Price = floatPointer(float64(i+1)) }
+	for i := range input {
+		input[i] = levelDrawing(fmt.Sprintf("level-%d", i))
+		input[i].Price = floatPointer(float64(i + 1))
+	}
 	kept, dropped, err = validation.ValidateDrawings(input, drawingContext())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(kept) != 20 || len(dropped) != 1 || !strings.Contains(dropped[0], "over the 20") {
 		t.Fatalf("kept=%d dropped=%v", len(kept), dropped)
 	}
@@ -73,7 +88,10 @@ func TestValidateDrawingsDropsDuplicateIDsZonesAndOverLimit(t *testing.T) {
 
 func TestValidateDrawingsDropsInvalidIdentityKindAndPrices(t *testing.T) {
 	valid := levelDrawing("valid")
-	cases := []struct { name string; drawing drawings.Drawing }{
+	cases := []struct {
+		name    string
+		drawing drawings.Drawing
+	}{
 		{"missing id", func() drawings.Drawing { d := valid; d.ID = ""; return d }()},
 		{"long id", func() drawings.Drawing { d := valid; d.ID = strings.Repeat("x", 33); return d }()},
 		{"missing label", func() drawings.Drawing { d := valid; d.Label = " "; return d }()},
@@ -88,15 +106,22 @@ func TestValidateDrawingsDropsInvalidIdentityKindAndPrices(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{tc.drawing}, drawingContext())
-			if err != nil { t.Fatal(err) }
-			if len(kept) != 0 || len(dropped) != 1 { t.Fatalf("kept=%#v dropped=%v", kept, dropped) }
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(kept) != 0 || len(dropped) != 1 {
+				t.Fatalf("kept=%#v dropped=%v", kept, dropped)
+			}
 		})
 	}
 }
 
 func TestValidateDrawingsDropsInvalidTimes(t *testing.T) {
 	base := levelDrawing("time")
-	cases := []struct { name string; edit func(*drawings.Drawing) }{
+	cases := []struct {
+		name string
+		edit func(*drawings.Drawing)
+	}{
 		{"invalid from", func(d *drawings.Drawing) { d.From = "not-a-time" }},
 		{"from after latest", func(d *drawings.Drawing) { d.From = "2026-12-01T12:01:00Z" }},
 		{"invalid to", func(d *drawings.Drawing) { d.To = stringPointer("not-a-time") }},
@@ -108,50 +133,78 @@ func TestValidateDrawingsDropsInvalidTimes(t *testing.T) {
 			d := base
 			tc.edit(&d)
 			kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{d}, drawingContext())
-			if err != nil { t.Fatal(err) }
-			if len(kept) != 0 || len(dropped) != 1 { t.Fatalf("kept=%#v dropped=%v", kept, dropped) }
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(kept) != 0 || len(dropped) != 1 {
+				t.Fatalf("kept=%#v dropped=%v", kept, dropped)
+			}
 		})
 	}
 }
 
 func TestValidateDrawingsEnforcesZoneLifecycleAndLatestClose(t *testing.T) {
 	base := drawings.Drawing{ID: "zone", Kind: drawings.KindSupply, Label: "supply", Timeframe: "M15", From: "2026-12-01T10:00:00Z", Low: floatPointer(102), High: floatPointer(105)}
-	cases := []struct { name string; edit func(*drawings.Drawing) }{
+	cases := []struct {
+		name string
+		edit func(*drawings.Drawing)
+	}{
 		{"state required", func(d *drawings.Drawing) {}},
-		{"fresh cannot have end", func(d *drawings.Drawing) { d.State = statePointer(drawings.ZoneFresh); d.To = stringPointer("2026-12-01T11:30:00Z") }},
+		{"fresh cannot have end", func(d *drawings.Drawing) {
+			d.State = statePointer(drawings.ZoneFresh)
+			d.To = stringPointer("2026-12-01T11:30:00Z")
+		}},
 		{"broken needs end", func(d *drawings.Drawing) { d.State = statePointer(drawings.ZoneBroken) }},
 		{"unknown state", func(d *drawings.Drawing) { d.State = statePointer("pending") }},
 		{"supply already broken", func(d *drawings.Drawing) { d.State = statePointer(drawings.ZoneFresh); d.High = floatPointer(99) }},
-		{"demand already broken", func(d *drawings.Drawing) { d.Kind = drawings.KindDemand; d.State = statePointer(drawings.ZoneTested); d.Low = floatPointer(101) }},
+		{"demand already broken", func(d *drawings.Drawing) {
+			d.Kind = drawings.KindDemand
+			d.State = statePointer(drawings.ZoneTested)
+			d.Low = floatPointer(101)
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			d := base
 			tc.edit(&d)
 			kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{d}, drawingContext())
-			if err != nil { t.Fatal(err) }
-			if len(kept) != 0 || len(dropped) != 1 { t.Fatalf("kept=%#v dropped=%v", kept, dropped) }
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(kept) != 0 || len(dropped) != 1 {
+				t.Fatalf("kept=%#v dropped=%v", kept, dropped)
+			}
 		})
 	}
 }
 
 func TestValidateDrawingsUsesInProgressCandleAndRejectsInvalidContext(t *testing.T) {
 	ctx := drawingContext()
-	inProgress := ctx.Latest.Add(15*time.Minute)
+	inProgress := ctx.Latest.Add(15 * time.Minute)
 	ctx.CandleInProgress = &inProgress
 	d := levelDrawing("current")
 	d.From = "2026-12-01T12:15:00Z"
 	kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{d}, ctx)
-	if err != nil { t.Fatal(err) }
-	if len(kept) != 1 || len(dropped) != 0 { t.Fatalf("kept=%#v dropped=%v", kept, dropped) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 1 || len(dropped) != 0 {
+		t.Fatalf("kept=%#v dropped=%v", kept, dropped)
+	}
 
 	ctx = drawingContext()
 	ctx.Timeframe = " "
-	if _, _, err := validation.ValidateDrawings(nil, ctx); err == nil { t.Fatal("expected current timeframe error") }
+	if _, _, err := validation.ValidateDrawings(nil, ctx); err == nil {
+		t.Fatal("expected current timeframe error")
+	}
 	ctx = drawingContext()
 	ctx.Latest, ctx.Candles = time.Time{}, nil
-	if _, _, err := validation.ValidateDrawings(nil, ctx); err == nil { t.Fatal("expected latest candle time error") }
+	if _, _, err := validation.ValidateDrawings(nil, ctx); err == nil {
+		t.Fatal("expected latest candle time error")
+	}
 	ctx = drawingContext()
 	ctx.HigherTimeframes = []validation.TimeframeContext{{}}
-	if _, _, err := validation.ValidateDrawings(nil, ctx); err == nil { t.Fatal("expected empty higher timeframe error") }
+	if _, _, err := validation.ValidateDrawings(nil, ctx); err == nil {
+		t.Fatal("expected empty higher timeframe error")
+	}
 }
