@@ -66,7 +66,7 @@ func TestDetectBreaksUsesCloseNotWick(t *testing.T) {
 		structureCandle(5, 7, 4, 6, 1),
 		structureCandle(6, 8, 5, 7, 2), // pivot high
 		structureCandle(7, 7, 4, 5, 3),
-		structureCandle(5, 7.5, 4, 5, 4), // confirms pivot high
+		structureCandle(5, 7.5, 4, 5, 4),  // confirms pivot high
 		structureCandle(5, 10, 4.5, 8, 5), // wick above 8, close exactly at 8
 		structureCandle(8, 9, 6, 8, 6),
 	}
@@ -85,11 +85,11 @@ func TestDetectBreaksOnlyConsumesSwingOnceAndFindsBOS(t *testing.T) {
 		structureCandle(5, 7, 4, 6, 1),
 		structureCandle(6, 8, 5, 7, 2), // first pivot high
 		structureCandle(7, 7.5, 4, 5, 3),
-		structureCandle(5, 6, 3, 4, 4), // confirms first pivot
-		structureCandle(4, 10, 4, 9, 5), // first break
+		structureCandle(5, 6, 3, 4, 4),   // confirms first pivot
+		structureCandle(4, 10, 4, 9, 5),  // first break
 		structureCandle(9, 11, 8, 10, 6), // second pivot high
 		structureCandle(10, 10, 7, 8, 7),
-		structureCandle(8, 9, 6, 7, 8), // confirms second pivot
+		structureCandle(8, 9, 6, 7, 8),     // confirms second pivot
 		structureCandle(7, 12, 7, 11.5, 9), // second break: BOS
 		structureCandle(11.5, 11.8, 9, 10, 10),
 	}
