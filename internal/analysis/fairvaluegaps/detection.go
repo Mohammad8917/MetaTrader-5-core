@@ -81,7 +81,7 @@ func Detect(candles []contracts.Candle, atr, price float64, limitPerSide int) ([
 		}
 
 		remaining := gap.High - gap.Low
-		middle := (gap.Low + gap.High) / 2
+		middle := gap.Low + remaining/2
 		sizeATR := size / atr
 		distanceATR := (middle - price) / atr
 		filledPct := (size - remaining) / size * 100
