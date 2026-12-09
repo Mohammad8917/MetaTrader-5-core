@@ -81,7 +81,11 @@ func TestReconstructTradesSortsFillsAndFiltersInvalidOrders(t *testing.T) {
 	invalidStatus.Status = contracts.OrderStatusCanceled
 	invalidQuantity := fill(4, contracts.OrderSideBuy, contracts.OrderTypeMarket, 0, 100, 0, start)
 	invalidPrice := fill(5, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 0, 0, start)
-	trades, open := metrics.ReconstructTrades([]contracts.Order{sell, invalidStatus, invalidQuantity, invalidPrice, buy}, time.Time{}, nil)
+	infinitePrice := fill(6, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, math.Inf(1), 0, start)
+	invalidQuantity.Quantity = math.NaN()
+	emptySymbol := fill(7, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 100, 0, start)
+	emptySymbol.Symbol = ""
+	trades, open := metrics.ReconstructTrades([]contracts.Order{sell, invalidStatus, invalidQuantity, invalidPrice, infinitePrice, emptySymbol, buy}, time.Time{}, nil)
 	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 5 {
 		t.Fatalf("trades=%#v open=%#v", trades, open)
 	}
