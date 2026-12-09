@@ -270,3 +270,50 @@ func TestDetectRejectsInconsistentDownBreak(t *testing.T) {
 		t.Fatal("expected inconsistent down-break level to be rejected")
 	}
 }
+
+func TestDetectAppliesBullishPerSideLimit(t *testing.T) {
+	candles := []contracts.Candle{
+		obCandle(9, 10, 8, 9.5, 0),
+		obCandle(9.5, 9.8, 7.5, 9, 1),
+		obCandle(10, 11, 9, 10.5, 2),
+		obCandle(11, 11.5, 10, 11.2, 3),
+		obCandle(11.5, 12, 10, 11.8, 4),
+		obCandle(11.5, 11.8, 9.5, 10, 5),
+		obCandle(12.5, 13, 11, 12.8, 6),
+	}
+	breaks := []structure.Break{
+		{Kind: structure.BreakFirst, Direction: structure.DirectionUp, Level: 10, SwingIndex: 0, BreakIndex: 2},
+		{Kind: structure.BreakBOS, Direction: structure.DirectionUp, Level: 12, SwingIndex: 4, BreakIndex: 6},
+	}
+	got, err := orderblocks.Detect(candles, breaks, 1, 9.8, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Time != candles[5].Time {
+		t.Fatalf("per-side bullish limit result = %#v", got)
+	}
+}
+
+func TestDetectAppliesBearishPerSideLimit(t *testing.T) {
+	candles := []contracts.Candle{
+		obCandle(9, 10, 8, 9.5, 0),
+		obCandle(10, 12, 9, 11, 1),
+		obCandle(8, 9, 7, 7.5, 2),
+		obCandle(7.5, 9, 7.5, 8, 3),
+		obCandle(8, 9, 7, 8.5, 4),
+		obCandle(9, 11, 7.5, 10, 5),
+		obCandle(6.8, 8, 6, 6.5, 6),
+	}
+	breaks := []structure.Break{
+		{Kind: structure.BreakFirst, Direction: structure.DirectionDown, Level: 8, SwingIndex: 0, BreakIndex: 2},
+		{Kind: structure.BreakBOS, Direction: structure.DirectionDown, Level: 7, SwingIndex: 4, BreakIndex: 6},
+	}
+	got, err := orderblocks.Detect(candles, breaks, 1, 8, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Direction != orderblocks.DirectionBearish ||
+		got[0].Time != candles[5].Time {
+		t.Fatalf("per-side bearish limit result = %#v", got)
+	}
+}
