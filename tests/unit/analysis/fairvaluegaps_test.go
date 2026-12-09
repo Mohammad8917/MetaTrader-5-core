@@ -1,0 +1,160 @@
+package analysis_test
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/fairvaluegaps"
+	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+)
+
+func fvgCandle(open, high, low, close float64, index int) contracts.Candle {
+	return contracts.Candle{
+		Time:  time.Date(2026, 9, 25, 0, index*15, 0, 0, time.UTC),
+		Open:  open,
+		High:  high,
+		Low:   low,
+		Close: close,
+	}
+}
+
+func fvgScenario() []contracts.Candle {
+	rows := [][4]float64{
+		{100, 101, 99, 100}, {100, 102, 99.5, 101.5}, {101.5, 103, 101, 102.5},
+		{102.5, 104, 102, 103}, {103, 103.5, 101, 101.5}, {101.5, 102, 100, 100.5},
+		{100.5, 101, 99, 99.5}, {99.5, 100, 98, 98.5}, {98.5, 99, 97, 97.5},
+		{97.5, 99.5, 97.5, 99}, {99, 100, 98.5, 99.5}, {99.5, 101, 99, 100.5},
+		{100.5, 102, 100, 101.5}, {101.5, 101.8, 99, 99.5}, {99.5, 100, 96.5, 96.8},
+		{96.8, 97, 95, 95.5}, {95.5, 96, 94, 94.5}, {94.5, 96.5, 94.2, 96.2},
+		{96.2, 97, 95.5, 96.8}, {96.8, 98, 96.5, 97.8}, {97.8, 98, 95, 95.5},
+		{95.5, 96, 93.5, 95.8}, {95.8, 99, 95.5, 98.8}, {98.8, 102.8, 98.7, 102.6},
+		{102.6, 103, 101.5, 102.2}, {102.2, 102.5, 100.5, 101}, {101, 101.5, 99.5, 100},
+	}
+	candles := make([]contracts.Candle, len(rows))
+	for i, row := range rows {
+		candles[i] = fvgCandle(row[0], row[1], row[2], row[3], i)
+	}
+	return candles
+}
+
+func TestDetectMatchesSourceFixtureAndTracksPartialFill(t *testing.T) {
+	got, err := fairvaluegaps.Detect(fvgScenario(), 1, 100, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []fairvaluegaps.Gap{
+		{Direction: fairvaluegaps.DirectionBullish, Low: 99, High: 99.5,
+			Time: fvgCandle(0, 1, 0, 0, 23).Time, CandlesAgo: 3,
+			FilledPct: 80, SizeATR: 2.5, DistanceATR: -0.75},
+		{Direction: fairvaluegaps.DirectionBullish, Low: 96, High: 98.7,
+			Time: fvgCandle(0, 1, 0, 0, 22).Time, CandlesAgo: 4,
+			FilledPct: 0, SizeATR: 2.7, DistanceATR: -2.65},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("gap %d = %#v, want %#v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestDetectExcludesFullyFilledBullishGap(t *testing.T) {
+	candles := []contracts.Candle{
+		fvgCandle(9, 10, 8, 9, 0),
+		fvgCandle(11, 13, 11, 12, 1),
+		fvgCandle(13, 14, 12, 13, 2),
+		fvgCandle(11, 12, 9, 10, 3),
+	}
+	got, err := fairvaluegaps.Detect(candles, 1, 10, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("fully filled gap remained: %#v", got)
+	}
+}
+
+func TestDetectBearishGapAndPartialMitigation(t *testing.T) {
+	candles := []contracts.Candle{
+		fvgCandle(11, 12, 10, 11, 0),
+		fvgCandle(9, 9.5, 7, 8, 1),
+		fvgCandle(7, 8, 6, 7, 2),
+		fvgCandle(8, 9.5, 7.5, 9, 3),
+	}
+	got, err := fairvaluegaps.Detect(candles, 2, 10, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %#v, want one bearish gap", got)
+	}
+	want := fairvaluegaps.Gap{
+		Direction: fairvaluegaps.DirectionBearish, Low: 9.5, High: 10,
+		Time: candles[1].Time, CandlesAgo: 2, FilledPct: 50,
+		SizeATR: 1, DistanceATR: -0.125,
+	}
+	if got[0] != want {
+		t.Fatalf("got %#v, want %#v", got[0], want)
+	}
+}
+
+func TestDetectLimitsEachDirectionAndSortsByDistance(t *testing.T) {
+	got, err := fairvaluegaps.Detect(fvgScenario(), 1, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %d gaps, want one per-side limit", len(got))
+	}
+	if got[0].Low != 99 || got[0].High != 99.5 {
+		t.Fatalf("nearest gap = %#v", got[0])
+	}
+}
+
+func TestDetectEmptyAndInsufficientCandles(t *testing.T) {
+	for _, candles := range [][]contracts.Candle{nil, {fvgCandle(1, 2, 0, 1, 0), fvgCandle(1, 2, 0, 1, 1)}} {
+		got, err := fairvaluegaps.Detect(candles, 1, 1, 2)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(got) != 0 {
+			t.Fatalf("got %#v, want empty result", got)
+		}
+	}
+}
+
+func TestDetectRejectsInvalidInputs(t *testing.T) {
+	valid := fvgScenario()
+	for _, atr := range []float64{0, -1, math.NaN(), math.Inf(1)} {
+		if _, err := fairvaluegaps.Detect(valid, atr, 100, 2); err == nil {
+			t.Errorf("ATR %v: expected error", atr)
+		}
+	}
+	for _, price := range []float64{math.NaN(), math.Inf(-1)} {
+		if _, err := fairvaluegaps.Detect(valid, 1, price, 2); err == nil {
+			t.Errorf("price %v: expected error", price)
+		}
+	}
+	if _, err := fairvaluegaps.Detect(valid, 1, 100, 0); err == nil {
+		t.Fatal("expected invalid per-side limit error")
+	}
+	bad := append([]contracts.Candle(nil), valid...)
+	bad[0].High = math.NaN()
+	if _, err := fairvaluegaps.Detect(bad, 1, 100, 2); err == nil {
+		t.Fatal("expected malformed OHLC error")
+	}
+}
+
+func TestDetectRejectsOverflowedGapMeasurements(t *testing.T) {
+	candles := []contracts.Candle{
+		{Open: -1e308, High: 1e308, Low: -1e308, Close: 0},
+		{Open: 0, High: 1e308, Low: -1e308, Close: 0},
+		{Open: 1e308, High: 1e308, Low: 9e307, Close: 9.5e307},
+	}
+	if _, err := fairvaluegaps.Detect(candles, 1, 0, 2); err == nil {
+		t.Fatal("expected overflowed gap size to be rejected")
+	}
+}
