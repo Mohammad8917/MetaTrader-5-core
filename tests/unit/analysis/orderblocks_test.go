@@ -217,3 +217,56 @@ func TestDetectRejectsInvalidBreaks(t *testing.T) {
 		}
 	}
 }
+
+func TestDetectSortsMultipleBlocksByDistance(t *testing.T) {
+	candles := []contracts.Candle{
+		obCandle(9, 10, 8, 9.5, 0),
+		obCandle(9.5, 9.8, 7.5, 9, 1),
+		obCandle(10, 11, 9, 10.5, 2),
+		obCandle(11, 11.5, 10, 11.2, 3),
+		obCandle(11.5, 12, 10, 11.8, 4),
+		obCandle(11.5, 11.8, 9.5, 10, 5),
+		obCandle(12.5, 13, 11, 12.8, 6),
+	}
+	breaks := []structure.Break{
+		{Kind: structure.BreakFirst, Direction: structure.DirectionUp, Level: 10, SwingIndex: 0, BreakIndex: 2},
+		{Kind: structure.BreakBOS, Direction: structure.DirectionUp, Level: 12, SwingIndex: 4, BreakIndex: 6},
+	}
+	got, err := orderblocks.Detect(candles, breaks, 1, 9.8, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %#v, want two blocks", got)
+	}
+	if got[0].Time != candles[5].Time || got[1].Time != candles[1].Time {
+		t.Fatalf("blocks are not nearest-first: %#v", got)
+	}
+}
+
+func TestDetectRejectsNonFiniteBlockDistance(t *testing.T) {
+	candles := []contracts.Candle{
+		obCandle(5, 10, 0, 8, 0),
+		{Time: time.Date(2026, 9, 25, 0, 15, 0, 0, time.UTC),
+			Open: 0, High: 1e308, Low: -1e308, Close: -1e308},
+		obCandle(10, 11, 1, 10.5, 2),
+	}
+	breaks := []structure.Break{{
+		Kind: structure.BreakFirst, Direction: structure.DirectionUp,
+		Level: 10, SwingIndex: 0, BreakIndex: 2,
+	}}
+	if _, err := orderblocks.Detect(candles, breaks, 1, 0, 1); err == nil {
+		t.Fatal("expected non-finite block distance to be rejected")
+	}
+}
+
+func TestDetectRejectsInconsistentDownBreak(t *testing.T) {
+	candles := obScenario()
+	event := structure.Break{
+		Kind: structure.BreakFirst, Direction: structure.DirectionDown,
+		Level: 1, SwingIndex: 8, BreakIndex: 14,
+	}
+	if _, err := orderblocks.Detect(candles, []structure.Break{event}, 1, 100, 1); err == nil {
+		t.Fatal("expected inconsistent down-break level to be rejected")
+	}
+}
