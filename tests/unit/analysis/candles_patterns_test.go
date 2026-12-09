@@ -66,7 +66,7 @@ func TestDescribeCandleFindsOutsideAndBearishPatterns(t *testing.T) {
 		t.Fatalf("outside bearish candle = %#v", got)
 	}
 
-	bearishPin := patternCandle(103, 110, 102, 102.5)
+	bearishPin := patternCandle(105, 110, 102, 104)
 	got, err = candles.Describe(bearishPin, nil, 2)
 	if err != nil {
 		t.Fatal(err)
