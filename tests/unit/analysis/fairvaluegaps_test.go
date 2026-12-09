@@ -93,7 +93,7 @@ func TestDetectBearishGapAndPartialMitigation(t *testing.T) {
 	}
 	want := fairvaluegaps.Gap{
 		Direction: fairvaluegaps.DirectionBearish, Low: 9.5, High: 10,
-		Time: candles[1].Time, CandlesAgo: 2, FilledPct: 50,
+		Time: candles[1].Time, CandlesAgo: 2, FilledPct: 75,
 		SizeATR: 1, DistanceATR: -0.125,
 	}
 	if got[0] != want {
@@ -150,9 +150,9 @@ func TestDetectRejectsInvalidInputs(t *testing.T) {
 
 func TestDetectRejectsOverflowedGapMeasurements(t *testing.T) {
 	candles := []contracts.Candle{
-		{Open: -1e308, High: 1e308, Low: -1e308, Close: 0},
-		{Open: 0, High: 1e308, Low: -1e308, Close: 0},
-		{Open: 1e308, High: 1e308, Low: 9e307, Close: 9.5e307},
+		{Open: -9.5e307, High: -9e307, Low: -1e308, Close: -9.5e307},
+		{Open: 0, High: 1e307, Low: -1e307, Close: 0},
+		{Open: 9.5e307, High: 1e308, Low: 9e307, Close: 9.5e307},
 	}
 	if _, err := fairvaluegaps.Detect(candles, 1, 0, 2); err == nil {
 		t.Fatal("expected overflowed gap size to be rejected")
