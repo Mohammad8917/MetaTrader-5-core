@@ -161,3 +161,21 @@ func TestDrawdownCalculatesAbsoluteAndRelativeFall(t *testing.T) {
 		t.Fatalf("empty drawdown = %v, %v", absolute, fraction)
 	}
 }
+
+func TestReconstructTradesClosesShortPositionAndStableEqualOrderKeys(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	shortEntry := fill(1, contracts.OrderSideSell, contracts.OrderTypeMarket, 1, 100, 0, start)
+	shortExit := fill(2, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 90, 0, start.Add(time.Minute))
+	trades, open := metrics.ReconstructTrades([]contracts.Order{shortEntry, shortExit}, time.Time{}, nil)
+	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 10 || trades[0].Side != contracts.OrderSideSell {
+		t.Fatalf("short trade=%#v open=%#v", trades, open)
+	}
+
+	first := fill(7, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 100, 0, start)
+	second := fill(7, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 102, 0, start)
+	exit := fill(8, contracts.OrderSideSell, contracts.OrderTypeMarket, 2, 103, 0, start.Add(time.Minute))
+	trades, open = metrics.ReconstructTrades([]contracts.Order{first, second, exit}, time.Time{}, nil)
+	if len(trades) != 1 || len(open) != 0 || trades[0].Entry != 101 || trades[0].Gross != 4 {
+		t.Fatalf("equal-key stable trade=%#v open=%#v", trades, open)
+	}
+}
