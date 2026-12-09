@@ -109,7 +109,9 @@ func ReconstructTrades(orders []contracts.Order, from time.Time, ownExitReasons 
 	positions := make(map[string]*OpenPosition)
 	var closed []Trade
 	for _, order := range sorted {
-		if order.Status != contracts.OrderStatusFilled || order.Quantity <= 0 || order.Price <= 0 {
+		if order.Status != contracts.OrderStatusFilled || order.Symbol == "" ||
+			!finite(order.Quantity) || !finite(order.Price) || !finite(order.Fee) ||
+			order.Quantity <= 0 || order.Price <= 0 {
 			continue
 		}
 		remaining := order.Quantity
@@ -189,4 +191,8 @@ func Drawdown(points []Point) (absolute, fraction float64) {
 		}
 	}
 	return absolute, fraction
+}
+
+func finite(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
