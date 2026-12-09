@@ -66,17 +66,13 @@ func Detect(candles []contracts.Candle, atr, price float64, limitPerSide int) ([
 		if !finite(size) || size <= 0 {
 			return nil, fmt.Errorf("gap at candle %d has invalid size", i)
 		}
-		left, right := low, high
+		gap := Gap{Direction: direction, Low: low, High: high}
 		filled := false
 		for _, later := range candles[i+1:] {
-			if direction == DirectionBullish {
-				right = math.Min(right, later.Low)
-				filled = right <= low
-			} else {
-				left = math.Max(left, later.High)
-				filled = left >= high
-			}
-			if filled {
+			var stillOpen bool
+			gap, stillOpen = applyMitigation(gap, later.Low, later.High)
+			if !stillOpen {
+				filled = true
 				break
 			}
 		}
@@ -84,8 +80,8 @@ func Detect(candles []contracts.Candle, atr, price float64, limitPerSide int) ([
 			continue
 		}
 
-		remaining := right - left
-		middle := (left + right) / 2
+		remaining := gap.High - gap.Low
+		middle := (gap.Low + gap.High) / 2
 		sizeATR := size / atr
 		distanceATR := (middle - price) / atr
 		filledPct := (size - remaining) / size * 100
@@ -95,8 +91,8 @@ func Detect(candles []contracts.Candle, atr, price float64, limitPerSide int) ([
 		}
 		gap := Gap{
 			Direction:   direction,
-			Low:         left,
-			High:        right,
+			Low:         gap.Low,
+			High:        gap.High,
 			Time:        candles[i-1].Time.UTC(),
 			CandlesAgo:  last - (i - 1),
 			FilledPct:   filledPct,
