@@ -90,12 +90,12 @@ func TestReconstructTradesSortsFillsAndFiltersInvalidOrders(t *testing.T) {
 func TestReconstructTradesFiltersByCloseTime(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	from := start.Add(2 * time.Minute)
-	orders := []contracts.Order{
-		fill(1, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 100, 0, start),
-		fill(2, contracts.OrderSideSell, contracts.OrderTypeMarket, 1, 101, 0, start.Add(time.Minute)),
-		fill(3, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 100, 0, start),
-		fill(4, contracts.OrderSideSell, contracts.OrderTypeMarket, 1, 102, 0, from),
-	}
+	oldBuy := fill(1, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 100, 0, start)
+	oldSell := fill(2, contracts.OrderSideSell, contracts.OrderTypeMarket, 1, 101, 0, start.Add(time.Minute))
+	newBuy := fill(3, contracts.OrderSideBuy, contracts.OrderTypeMarket, 1, 100, 0, start)
+	newSell := fill(4, contracts.OrderSideSell, contracts.OrderTypeMarket, 1, 102, 0, from)
+	newBuy.Symbol, newSell.Symbol = "GBPUSD", "GBPUSD"
+	orders := []contracts.Order{oldBuy, oldSell, newBuy, newSell}
 	trades, open := metrics.ReconstructTrades(orders, from, nil)
 	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 2 {
 		t.Fatalf("period trades=%#v open=%#v", trades, open)
