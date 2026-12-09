@@ -202,7 +202,7 @@ func TestDetectRejectsInvalidBreaks(t *testing.T) {
 		{Kind: structure.BreakFirst, Direction: structure.DirectionUp, Level: 10, SwingIndex: -1, BreakIndex: 1},
 		{Kind: structure.BreakFirst, Direction: structure.DirectionUp, Level: 10, SwingIndex: 1, BreakIndex: len(candles)},
 		{Kind: structure.BreakFirst, Direction: structure.DirectionUp, Level: math.NaN(), SwingIndex: 0, BreakIndex: 1},
-		{Kind: structure.BreakFirst, Direction: structure.DirectionUnknown, Level: 10, SwingIndex: 0, BreakIndex: 1},
+		{Kind: structure.BreakFirst, Direction: structure.Direction("sideways"), Level: 10, SwingIndex: 0, BreakIndex: 1},
 		{Kind: structure.BreakFirst, Direction: structure.DirectionUp, Level: 999, SwingIndex: 3, BreakIndex: 23},
 	}
 	for i, event := range cases {
