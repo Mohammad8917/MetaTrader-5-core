@@ -83,7 +83,7 @@ func TestDescribeCandleFlatAndUnknownATR(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Direction != "flat" || got.Pattern != "" ||
-		!math.IsNaN(got.BodyPct) || !math.IsNaN(got.RangeATR) {
+		!math.IsNaN(got.BodyPct) || got.RangeATR != 0 {
 		t.Fatalf("flat candle shape = %#v", got)
 	}
 
@@ -112,5 +112,16 @@ func TestDescribeCandleRejectsInvalidCurrentAndPreviousOHLC(t *testing.T) {
 	}
 	if _, err := candles.Describe(valid, nil, math.Inf(1)); err == nil {
 		t.Fatal("expected infinite ATR error")
+	}
+}
+
+func TestDescribeCandleRejectsOverflowedGeometryAndATRRatio(t *testing.T) {
+	wide := patternCandle(0, math.MaxFloat64, -math.MaxFloat64, 0)
+	if _, err := candles.Describe(wide, nil, 1); err == nil {
+		t.Fatal("expected overflowed candle span error")
+	}
+	normal := patternCandle(0, 2, 0, 1)
+	if _, err := candles.Describe(normal, nil, math.SmallestNonzeroFloat64); err == nil {
+		t.Fatal("expected overflowed range/ATR error")
 	}
 }
