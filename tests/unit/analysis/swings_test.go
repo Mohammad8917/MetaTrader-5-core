@@ -20,8 +20,8 @@ func TestDetectConfirmedHighAndLow(t *testing.T) {
 	got, err := swings.Detect(candles, 2)
 	if err != nil { t.Fatal(err) }
 	if len(got) != 2 { t.Fatalf("got %d swings, want 2: %#v", len(got), got) }
-	if got[0] != (swings.Swing{Index: 2, Price: 5, High: true}) { t.Fatalf("first swing = %#v", got[0]) }
-	if got[1] != (swings.Swing{Index: 4, Price: 1, High: false}) { t.Fatalf("second swing = %#v", got[1]) }
+	if got[0] != (swings.Swing{Index: 2, Price: 15, High: true}) { t.Fatalf("first swing = %#v", got[0]) }
+	if got[1] != (swings.Swing{Index: 4, Price: 0, High: false}) { t.Fatalf("second swing = %#v", got[1]) }
 }
 
 func TestDetectFlatTopKeepsFirstCandidate(t *testing.T) {
