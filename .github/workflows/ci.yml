@@ -34,5 +34,6 @@ jobs:
         run: |
           go test -race -coverpkg=./internal/... -coverprofile=coverage.out ./tests/unit/...
           go tool cover -func=coverage.out
+          awk '$NF == 0 { print "UNCOVERED: " $0 }' coverage.out
       - name: Static analysis
         run: go vet ./...
