@@ -227,3 +227,24 @@ func TestDetectIncludesGapFormedOnLastCandle(t *testing.T) {
 		t.Fatalf("last-candle gap = %#v", got)
 	}
 }
+
+func TestDetectCalculatesMidpointWithoutOverflow(t *testing.T) {
+	candles := []contracts.Candle{
+		{Time: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+			Open: 1e308, High: 1e308, Low: 9e307, Close: 1e308},
+		{Time: time.Date(2026, 12, 1, 0, 1, 0, 0, time.UTC),
+			Open: 1.2e308, High: 1.3e308, Low: 1.1e308, Close: 1.2e308},
+		{Time: time.Date(2026, 12, 1, 0, 2, 0, 0, time.UTC),
+			Open: 1.65e308, High: 1.7e308, Low: 1.6e308, Close: 1.65e308},
+	}
+	got, err := fairvaluegaps.Detect(candles, 1e307, 1.3e308, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %#v, want one gap", got)
+	}
+	if math.Abs(got[0].DistanceATR) > 1e-9 {
+		t.Fatalf("midpoint distance = %v ATR, want 0", got[0].DistanceATR)
+	}
+}
