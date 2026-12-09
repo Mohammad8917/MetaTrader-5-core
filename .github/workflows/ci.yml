@@ -20,10 +20,14 @@ jobs:
         with:
           go-version: "1.25.0"
           cache: true
-      - name: Report formatting
+      - name: Verify formatting
         run: |
-          gofmt -l $(find . -name '*.go' -type f) || true
+          test -z "$(gofmt -l $(find . -name '*.go' -type f))"
       - name: Run tests
-        run: go test -race -cover ./...
+        run: go test -race ./...
+      - name: Measure internal package coverage
+        run: |
+          go test -race -coverpkg=./internal/... -coverprofile=coverage.out ./tests/unit/...
+          go tool cover -func=coverage.out
       - name: Static analysis
         run: go vet ./...
