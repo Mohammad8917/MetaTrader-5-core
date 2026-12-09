@@ -248,3 +248,26 @@ func TestDetectCalculatesMidpointWithoutOverflow(t *testing.T) {
 		t.Fatalf("midpoint distance = %v ATR, want 0", got[0].DistanceATR)
 	}
 }
+
+func TestDetectRejectsNonFiniteNormalizedMeasurements(t *testing.T) {
+	ordinary := []contracts.Candle{
+		fvgCandle(9, 10, 8, 9, 0),
+		fvgCandle(11, 13, 11, 12, 1),
+		fvgCandle(13, 14, 12, 13, 2),
+	}
+	if _, err := fairvaluegaps.Detect(ordinary, math.SmallestNonzeroFloat64, 11, 1); err == nil {
+		t.Fatal("expected size/ATR overflow to be rejected")
+	}
+
+	large := []contracts.Candle{
+		{Time: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+			Open: 1e308, High: 1e308, Low: 9e307, Close: 1e308},
+		{Time: time.Date(2026, 12, 1, 0, 1, 0, 0, time.UTC),
+			Open: 1.2e308, High: 1.3e308, Low: 1.1e308, Close: 1.2e308},
+		{Time: time.Date(2026, 12, 1, 0, 2, 0, 0, time.UTC),
+			Open: 1.45e308, High: 1.5e308, Low: 1.4e308, Close: 1.45e308},
+	}
+	if _, err := fairvaluegaps.Detect(large, 1e307, -1e308, 1); err == nil {
+		t.Fatal("expected distance/ATR overflow to be rejected")
+	}
+}
