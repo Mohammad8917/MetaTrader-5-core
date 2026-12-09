@@ -89,6 +89,7 @@ func TestDetectRejectsInvalidStrength(t *testing.T) {
 func TestDetectRejectsMalformedOHLC(t *testing.T) {
 	cases := []contracts.Candle{
 		{Open: 2, High: 1, Low: 0, Close: 1},
+		{Open: 1, High: 0, Low: 2, Close: 1},
 		{Open: 0, High: 3, Low: 1, Close: 2},
 		{Open: 2, High: 3, Low: 1, Close: 4},
 		{Open: 4, High: 3, Low: 1, Close: 2},
