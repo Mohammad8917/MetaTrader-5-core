@@ -12,6 +12,14 @@ func validateInput(candles []contracts.Candle, atr, price float64, limitPerSide 
 	if err := swings.ValidateCandles(candles); err != nil {
 		return fmt.Errorf("validate candles: %w", err)
 	}
+	for i, candle := range candles {
+		if candle.Time.IsZero() {
+			return fmt.Errorf("candle %d: timestamp is zero", i)
+		}
+		if i > 0 && !candle.Time.After(candles[i-1].Time) {
+			return fmt.Errorf("candle %d: timestamp is not strictly increasing", i)
+		}
+	}
 	if math.IsNaN(atr) || math.IsInf(atr, 0) || atr <= 0 {
 		return fmt.Errorf("ATR must be finite and positive: %v", atr)
 	}
