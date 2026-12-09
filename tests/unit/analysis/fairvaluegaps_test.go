@@ -146,6 +146,17 @@ func TestDetectRejectsInvalidInputs(t *testing.T) {
 	if _, err := fairvaluegaps.Detect(bad, 1, 100, 2); err == nil {
 		t.Fatal("expected malformed OHLC error")
 	}
+
+	zeroTime := append([]contracts.Candle(nil), valid...)
+	zeroTime[0].Time = time.Time{}
+	if _, err := fairvaluegaps.Detect(zeroTime, 1, 100, 2); err == nil {
+		t.Fatal("expected zero timestamp error")
+	}
+	outOfOrder := append([]contracts.Candle(nil), valid...)
+	outOfOrder[2].Time = outOfOrder[1].Time
+	if _, err := fairvaluegaps.Detect(outOfOrder, 1, 100, 2); err == nil {
+		t.Fatal("expected non-increasing timestamp error")
+	}
 }
 
 func TestDetectRejectsOverflowedGapMeasurements(t *testing.T) {
