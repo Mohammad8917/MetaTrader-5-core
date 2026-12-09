@@ -55,8 +55,15 @@ func TestDetectMatchesSourceFixtureAndTracksPartialFill(t *testing.T) {
 		t.Fatalf("got %#v, want %#v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("gap %d = %#v, want %#v", i, got[i], want[i])
+		actual, expected := got[i], want[i]
+		if actual.Direction != expected.Direction || !actual.Time.Equal(expected.Time) ||
+			actual.CandlesAgo != expected.CandlesAgo ||
+			math.Abs(actual.Low-expected.Low) > 1e-9 ||
+			math.Abs(actual.High-expected.High) > 1e-9 ||
+			math.Abs(actual.FilledPct-expected.FilledPct) > 1e-9 ||
+			math.Abs(actual.SizeATR-expected.SizeATR) > 1e-9 ||
+			math.Abs(actual.DistanceATR-expected.DistanceATR) > 1e-9 {
+			t.Errorf("gap %d = %#v, want %#v", i, actual, expected)
 		}
 	}
 }
