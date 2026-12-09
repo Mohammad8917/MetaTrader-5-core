@@ -52,7 +52,7 @@ func TestDetectMatchesSourceSupportResistanceFixture(t *testing.T) {
 	}
 }
 
-func TestDetectPrefersStrongLevelsAndCapsEachSide(t *testing.T) {
+func TestDetectCapsEachSideAfterStrongAndWeakSelection(t *testing.T) {
 	points := []swings.Swing{
 		{Index: 1, Price: 90},
 		{Index: 2, Price: 90.1},
@@ -68,9 +68,9 @@ func TestDetectPrefersStrongLevelsAndCapsEachSide(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("got %#v, want one support and one resistance", got)
 	}
-	if got[0].Kind != levels.KindSupport || got[0].Touches != 2 ||
-		got[1].Kind != levels.KindResistance || got[1].Touches != 2 {
-		t.Fatalf("selected levels = %#v", got)
+	if got[0].Kind != levels.KindSupport || got[0].Price != 95 || got[0].Touches != 1 ||
+		got[1].Kind != levels.KindResistance || got[1].Price != 105.05 || got[1].Touches != 2 {
+		t.Fatalf("nearest selected levels after the per-side cap = %#v", got)
 	}
 }
 
