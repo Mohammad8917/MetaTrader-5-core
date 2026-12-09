@@ -124,7 +124,7 @@ func ReconstructTrades(orders []contracts.Order, from time.Time, ownExitReasons 
 			if position.Side == contracts.OrderSideSell {
 				sign = -1
 			}
-			position.Gross += sign * (order.Price-average) * units
+			position.Gross += sign * (order.Price - average) * units
 			position.Fees += feePerUnit * units
 			position.ExitValue += order.Price * units
 			position.ExitUnits += units
