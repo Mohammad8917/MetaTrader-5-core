@@ -654,3 +654,50 @@ MetaTrader-5
     ├── logs/
     ├── backtests/
     └── exports/
+
+---
+
+## Repository Population and Source-Code Transfer Policy
+
+The directory tree defined in this README is the **fixed and authoritative target structure**. Existing public repositories may be used as sources to populate this structure, subject to the rules below.
+
+### Non-Negotiable Structure Rules
+
+1. Do not add directories or files.
+2. Do not delete directories or files from the approved target tree.
+3. Do not rename, move, or otherwise change any approved path.
+4. Do not introduce source files, helper files, or dependencies outside the approved structure.
+5. Place source code only in an existing target path whose responsibility matches the source implementation.
+6. If the source language or architecture differs, adapt or rewrite the implementation for the target language and architecture while preserving its verified behavior and responsibility.
+7. If no suitable implementation exists, leave that target responsibility unpopulated until it can be implemented within its already-approved path.
+8. No source code is considered transferred, complete, or accepted merely because it exists in a public repository.
+
+### Source-Code Acceptance Requirements
+
+A candidate implementation must be reviewed for:
+
+- Real implementation rather than a stub, mock-only example, tutorial, or placeholder.
+- Clear responsibility and compatibility with the target file's responsibility.
+- Relevant tests and reviewable evidence for the behavior being transferred.
+- Error handling, input validation, security, lifecycle handling, and recovery appropriate to its responsibility.
+- Compatibility with the target Go/MQL5 architecture, contracts, and engineering rules.
+- Compliance with the project's data-source policy: market data must come only from the local MetaTrader 5 terminal and its connected broker. External market-data APIs are not permitted.
+
+### Required Transfer Status
+
+Each target file or responsibility must be assigned one of these statuses:
+
+| Status | Meaning |
+| --- | --- |
+| `COPY` | Source implementation can be transferred directly without changing its behavior or responsibility. |
+| `ADAPT` | Existing implementation requires limited adaptation to fit the approved target path or contracts. |
+| `REWRITE` | The source provides usable logic, but it must be reimplemented in the target language or architecture. |
+| `NONE` | No suitable, sufficiently evidenced source implementation has been identified. |
+| `VERIFIED` | The implementation has been integrated at its approved target path and has passed the required review and tests. |
+
+A file may be marked `VERIFIED` only after the implementation, its relevant tests, and its compatibility with the target architecture have been checked. Source repository, source revision/commit, adaptation notes, and test evidence must remain traceable.
+
+### Change-Control Rule
+
+No transfer or implementation task may change the approved directory tree. Any proposed structural change is out of scope and requires a separate explicit decision by the project owner. Until then, the README tree remains unchanged and authoritative.
+
