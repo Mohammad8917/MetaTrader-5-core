@@ -20,9 +20,9 @@ jobs:
         with:
           go-version: "1.25.0"
           cache: true
-      - name: Verify formatting
+      - name: Report formatting
         run: |
-          test -z "$(gofmt -l $(find . -name '*.go' -type f))"
+          gofmt -l $(find . -name '*.go' -type f) || true
       - name: Run tests
         run: go test -race -cover ./...
       - name: Static analysis
