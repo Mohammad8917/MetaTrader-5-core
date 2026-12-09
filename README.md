@@ -1,5 +1,5 @@
 
-MetaTrader-5.1/
+MetaTrader-5
 │
 ├── README.md
 ├── LICENSE
