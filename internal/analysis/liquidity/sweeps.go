@@ -55,11 +55,11 @@ func Detect(candles []contracts.Candle, strength int) ([]Sweep, error) {
 			if pivot.High && candle.High > pivot.Price ||
 				!pivot.High && candle.Low < pivot.Price {
 				sweep := Sweep{
-					Side:      SideBuy,
-					Level:     pivot.Price,
-					SwingTime: candles[pivot.Index].Time.UTC(),
-					Extreme:   candle.High,
-					Time:      candle.Time.UTC(),
+					Side:       SideBuy,
+					Level:      pivot.Price,
+					SwingTime:  candles[pivot.Index].Time.UTC(),
+					Extreme:    candle.High,
+					Time:       candle.Time.UTC(),
 					CandlesAgo: last - i,
 				}
 				if !pivot.High {
