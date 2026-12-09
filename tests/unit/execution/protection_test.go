@@ -21,6 +21,8 @@ func TestProtectiveAndAwayRoundingMatchSourceFixtures(t *testing.T) {
 		{"sell away up", protection.RoundAway(protection.SideSell, 100.01, 0.25), 100.25},
 		{"zero tick protective", protection.RoundProtective(protection.SideBuy, 1.2345, 0), 1.2345},
 		{"zero tick away", protection.RoundAway(protection.SideSell, 1.2345, 0), 1.2345},
+		{"whole-price tick protective", protection.RoundProtective(protection.SideBuy, 100.1, 1), 101},
+		{"whole-price tick away", protection.RoundAway(protection.SideBuy, 100.1, 1), 100},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
