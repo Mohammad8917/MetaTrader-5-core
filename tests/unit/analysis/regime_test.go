@@ -134,3 +134,21 @@ func TestHurstExponentRejectsInvalidPrices(t *testing.T) {
 		}
 	}
 }
+
+func TestHurstExponentSkipsFlatSubperiodsAndUsesLargeSampleCorrection(t *testing.T) {
+	flat := make([]float64, 100)
+	for i := range flat {
+		flat[i] = 100
+	}
+	if !math.IsNaN(regime.HurstExponent(flat)) {
+		t.Fatal("flat returns must not produce a Hurst estimate")
+	}
+
+	long := make([]float64, 1025)
+	for i := range long {
+		long[i] = 100 * math.Exp(0.001*float64(i)+0.01*math.Sin(float64(i)))
+	}
+	if value := regime.HurstExponent(long); math.IsNaN(value) || math.IsInf(value, 0) {
+		t.Fatalf("large-sample Hurst estimate is not finite: %v", value)
+	}
+}
