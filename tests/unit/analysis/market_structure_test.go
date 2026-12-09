@@ -78,6 +78,7 @@ func TestDetectBreaksUsesCloseNotWick(t *testing.T) {
 		t.Fatalf("wick-only penetration generated break(s): %#v", got)
 	}
 }
+
 func TestDetectBreaksOnlyConsumesSwingOnceAndFindsBOS(t *testing.T) {
 	candles := []contracts.Candle{
 		structureCandle(5, 6, 4, 5, 0),
@@ -107,6 +108,7 @@ func TestDetectBreaksOnlyConsumesSwingOnceAndFindsBOS(t *testing.T) {
 		t.Fatalf("unexpected swing/break indices: %#v", got)
 	}
 }
+
 func TestDetectBreaksEmptyAndInsufficientInput(t *testing.T) {
 	for _, candles := range [][]contracts.Candle{nil, {structureCandle(2, 3, 1, 2, 0)}} {
 		got, err := structure.DetectBreaks(candles, 3)
