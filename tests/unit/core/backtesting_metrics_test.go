@@ -108,9 +108,9 @@ func TestReconstructTradesFiltersByCloseTime(t *testing.T) {
 
 func TestOrderReasonMappings(t *testing.T) {
 	cases := []struct {
-		kind contracts.OrderType
+		kind  contracts.OrderType
 		entry string
-		exit string
+		exit  string
 	}{
 		{contracts.OrderTypeMarket, metrics.ReasonMarket, metrics.ReasonMarket},
 		{contracts.OrderTypeLimit, metrics.ReasonLimit, metrics.ReasonLimit},
