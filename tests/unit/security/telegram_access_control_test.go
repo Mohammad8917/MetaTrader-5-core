@@ -64,3 +64,11 @@ func TestRefusalGateAggregatesAndRateLimitsWithoutLeakingContent(t *testing.T) {
 		t.Fatalf("aggregated refusal record = %#v, emitted=%v", record, ok)
 	}
 }
+
+func TestZeroValueAccessControlHasNoAuthorizedUsers(t *testing.T) {
+	var access authorization.AccessControl
+	id := int64(1)
+	if access.Allows(&id) || access.Users() != nil {
+		t.Fatal("zero-value access control must deny all users")
+	}
+}
