@@ -176,3 +176,54 @@ func TestDetectRejectsOverflowedGapMeasurements(t *testing.T) {
 		t.Fatal("expected overflowed gap size to be rejected")
 	}
 }
+
+func TestDetectExcludesFullyFilledBearishGap(t *testing.T) {
+	candles := []contracts.Candle{
+		fvgCandle(11, 12, 10, 11, 0),
+		fvgCandle(9, 9.5, 7, 8, 1),
+		fvgCandle(7, 8, 6, 7, 2),
+		fvgCandle(10, 11, 7, 10.5, 3),
+	}
+	got, err := fairvaluegaps.Detect(candles, 1, 9, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("fully filled bearish gap remained: %#v", got)
+	}
+}
+
+func TestDetectAppliesPerSideLimitToBearishGaps(t *testing.T) {
+	candles := []contracts.Candle{
+		fvgCandle(11, 12, 10, 11, 0),
+		fvgCandle(9, 9.5, 8, 9, 1),
+		fvgCandle(7, 8, 6, 7, 2),
+		fvgCandle(5, 5.5, 4.5, 5, 3),
+		fvgCandle(4, 4.5, 3, 4, 4),
+	}
+	got, err := fairvaluegaps.Detect(candles, 1, 5, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %#v, want one bearish gap after per-side limit", got)
+	}
+	if got[0].Direction != fairvaluegaps.DirectionBearish || got[0].Low != 4.5 || got[0].High != 6 {
+		t.Fatalf("nearest bearish gap = %#v", got[0])
+	}
+}
+
+func TestDetectIncludesGapFormedOnLastCandle(t *testing.T) {
+	candles := []contracts.Candle{
+		fvgCandle(9, 10, 8, 9, 0),
+		fvgCandle(11, 13, 11, 12, 1),
+		fvgCandle(13, 14, 12, 13, 2),
+	}
+	got, err := fairvaluegaps.Detect(candles, 2, 10, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Low != 10 || got[0].High != 12 || got[0].FilledPct != 0 {
+		t.Fatalf("last-candle gap = %#v", got)
+	}
+}
