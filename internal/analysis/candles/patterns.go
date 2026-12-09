@@ -117,3 +117,7 @@ func validateCandle(candle contracts.Candle) error {
 	}
 	return nil
 }
+
+func finite(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0)
+}
