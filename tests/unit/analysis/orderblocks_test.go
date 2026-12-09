@@ -79,7 +79,7 @@ func TestDetectTracksMitigationButExcludesInvalidatedBlock(t *testing.T) {
 	candles := obScenario()
 	last := candles[len(candles)-1]
 	candles = append(candles, contracts.Candle{
-		Time: last.Time.Add(15 * time.Minute), Open: 100, High: 100.2, Low: 97.5, Close: 99,
+		Time: last.Time.Add(15 * time.Minute), Open: 100, High: 100.2, Low: 94, Close: 99,
 	})
 	got, err := orderblocks.Detect(candles, sourceBreaks(t, candles[:len(candles)-1]), 1, 99, 2)
 	if err != nil {
