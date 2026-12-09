@@ -105,3 +105,19 @@ func TestATRRejectsInvalidLengthAndInput(t *testing.T) {
 		t.Fatal("expected invalid ATR input error")
 	}
 }
+
+func TestWilderMovingAverageRejectsOverflowedSeed(t *testing.T) {
+	values := []float64{math.MaxFloat64, math.MaxFloat64}
+	if _, err := volatility.WilderMovingAverage(values, 2); err == nil {
+		t.Fatal("expected overflowed seed sum error")
+	}
+}
+
+func TestTrueRangeRejectsOverflowedRange(t *testing.T) {
+	high := []float64{math.MaxFloat64}
+	low := []float64{-math.MaxFloat64}
+	close := []float64{0}
+	if _, err := volatility.TrueRange(high, low, close, true); err == nil {
+		t.Fatal("expected overflowed true range error")
+	}
+}
