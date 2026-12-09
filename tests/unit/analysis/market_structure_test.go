@@ -82,35 +82,30 @@ func TestDetectBreaksUsesCloseNotWick(t *testing.T) {
 func TestDetectBreaksOnlyConsumesSwingOnceAndFindsBOS(t *testing.T) {
 	candles := []contracts.Candle{
 		structureCandle(5, 6, 4, 5, 0),
-		structureCandle(5, 8, 4, 7, 1),
-		structureCandle(7, 7.5, 3, 4, 2),
-		structureCandle(4, 6, 2, 3, 3),
-		structureCandle(3, 5, 1, 2, 4),
-		structureCandle(2, 4, 1.5, 3, 5),
-		structureCandle(3, 6, 2, 5, 6),
-		structureCandle(5, 9, 4, 8.5, 7), // close breaks confirmed high at index 1
-		structureCandle(8.5, 10, 7, 9.5, 8),
-		structureCandle(9.5, 11, 8, 10.5, 9),
-		structureCandle(10.5, 12, 9, 11.5, 10),
-		structureCandle(11.5, 13, 10, 12.5, 11),
+		structureCandle(5, 8, 5, 7, 1), // first pivot high
+		structureCandle(7, 7.5, 4, 5, 2),
+		structureCandle(5, 6, 3, 4, 3), // confirms first pivot
+		structureCandle(4, 10, 4, 9, 4), // first break
+		structureCandle(9, 11, 8, 10, 5), // second pivot high
+		structureCandle(10, 10, 7, 8, 6),
+		structureCandle(8, 9, 6, 7, 7), // confirms second pivot
+		structureCandle(7, 12, 7, 11.5, 8), // second break: BOS
 	}
 	got, err := structure.DetectBreaks(candles, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 1; i < len(got); i++ {
-		if got[i].BreakIndex == got[i-1].BreakIndex && got[i].SwingIndex == got[i-1].SwingIndex {
-			t.Fatalf("same swing emitted repeatedly: %#v", got)
-		}
+	if len(got) != 2 {
+		t.Fatalf("got %#v, want exactly two breaks", got)
 	}
-	for _, item := range got {
-		if item.Kind == structure.BreakBOS {
-			return
-		}
+	if got[0].Kind != structure.BreakFirst || got[1].Kind != structure.BreakBOS {
+		t.Fatalf("break sequence = %#v, want first break followed by BOS", got)
 	}
-	t.Fatalf("expected a continuation break (BOS), got %#v", got)
+	if got[0].SwingIndex != 1 || got[0].BreakIndex != 4 ||
+		got[1].SwingIndex != 5 || got[1].BreakIndex != 8 {
+		t.Fatalf("unexpected swing/break indices: %#v", got)
+	}
 }
-
 func TestDetectBreaksEmptyAndInsufficientInput(t *testing.T) {
 	for _, candles := range [][]contracts.Candle{nil, {structureCandle(2, 3, 1, 2, 0)}} {
 		got, err := structure.DetectBreaks(candles, 3)
