@@ -37,8 +37,9 @@ type DrawingContext struct {
 // dropped. It enforces context timeframes, timestamps, price fields, zone
 // lifecycle consistency, uniqueness and the source limit of twenty drawings.
 func ValidateDrawings(input []drawings.Drawing, context DrawingContext) (kept []drawings.Drawing, dropped []string, err error) {
-	timeframes := map[string]bool{strings.ToLower(strings.TrimSpace(context.Timeframe)): true}
-	if context.Timeframe == "" {
+	currentFrame := strings.ToLower(strings.TrimSpace(context.Timeframe))
+	timeframes := map[string]bool{currentFrame: true}
+	if currentFrame == "" {
 		return nil, nil, fmt.Errorf("current timeframe is required")
 	}
 	latest := context.Latest.UTC()
@@ -54,7 +55,7 @@ func ValidateDrawings(input []drawings.Drawing, context DrawingContext) (kept []
 
 	closes := make(map[string]float64)
 	if n := len(context.Candles); n > 0 {
-		closes[strings.ToLower(context.Timeframe)] = context.Candles[n-1].Close
+		closes[currentFrame] = context.Candles[n-1].Close
 	}
 	for _, frame := range context.HigherTimeframes {
 		name := strings.ToLower(strings.TrimSpace(frame.Timeframe))
@@ -181,7 +182,7 @@ func cleanDrawing(d drawings.Drawing, timeframes map[string]bool, latest time.Ti
 }
 
 func cleanZone(d *drawings.Drawing, closes map[string]float64) string {
-	state := drawings.ZoneFresh
+	state := drawings.ZoneState("")
 	if d.State != nil {
 		state = drawings.ZoneState(strings.ToLower(strings.TrimSpace(string(*d.State))))
 	}
