@@ -51,6 +51,23 @@ func TestDetectFlatTopKeepsFirstCandidate(t *testing.T) {
 	}
 }
 
+func TestDetectFlatBottomKeepsFirstCandidate(t *testing.T) {
+	candles := []contracts.Candle{
+		candle(6, 3), candle(5, 2), candle(4, 1), candle(3, 1),
+		candle(4, 2), candle(5, 3), candle(6, 4),
+	}
+
+	got, err := swings.Detect(candles, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, swing := range got {
+		if !swing.High && swing.Price == 1 && swing.Index != 2 {
+			t.Fatalf("flat bottom selected index %d, want first index 2", swing.Index)
+		}
+	}
+}
+
 func TestDetectTooFewCandlesReturnsEmpty(t *testing.T) {
 	got, err := swings.Detect([]contracts.Candle{candle(2, 1), candle(3, 1)}, 2)
 	if err != nil {
@@ -74,8 +91,11 @@ func TestDetectRejectsMalformedOHLC(t *testing.T) {
 		{Open: 2, High: 1, Low: 0, Close: 1},
 		{Open: 0, High: 3, Low: 1, Close: 2},
 		{Open: 2, High: 3, Low: 1, Close: 4},
+		{Open: 4, High: 3, Low: 1, Close: 2},
+		{Open: 2, High: 3, Low: 1, Close: 0},
 		{Open: math.NaN(), High: 3, Low: 1, Close: 2},
 		{Open: 2, High: math.Inf(1), Low: 1, Close: 2},
+		{Open: 2, High: 3, Low: math.Inf(-1), Close: 2},
 	}
 
 	for i, input := range cases {
