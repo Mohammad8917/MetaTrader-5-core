@@ -64,10 +64,10 @@ func TestDetectBreaksUsesCloseNotWick(t *testing.T) {
 	candles := []contracts.Candle{
 		structureCandle(5, 6, 4, 5, 0),
 		structureCandle(5, 7, 4, 6, 1),
-		structureCandle(6, 8, 5, 7, 2),
-		structureCandle(7, 9, 6, 8, 3),
-		structureCandle(8, 10, 7, 9, 4),
-		structureCandle(9, 10, 7.5, 8, 5), // wick touches above the candidate high
+		structureCandle(6, 8, 5, 7, 2), // pivot high
+		structureCandle(7, 7, 4, 5, 3),
+		structureCandle(5, 7.5, 4, 5, 4), // confirms pivot high
+		structureCandle(5, 10, 4.5, 8, 5), // wick above 8, close exactly at 8
 		structureCandle(8, 9, 6, 8, 6),
 	}
 	got, err := structure.DetectBreaks(candles, 2)
@@ -78,18 +78,19 @@ func TestDetectBreaksUsesCloseNotWick(t *testing.T) {
 		t.Fatalf("wick-only penetration generated break(s): %#v", got)
 	}
 }
-
 func TestDetectBreaksOnlyConsumesSwingOnceAndFindsBOS(t *testing.T) {
 	candles := []contracts.Candle{
 		structureCandle(5, 6, 4, 5, 0),
-		structureCandle(5, 8, 5, 7, 1), // first pivot high
-		structureCandle(7, 7.5, 4, 5, 2),
-		structureCandle(5, 6, 3, 4, 3), // confirms first pivot
-		structureCandle(4, 10, 4, 9, 4), // first break
-		structureCandle(9, 11, 8, 10, 5), // second pivot high
-		structureCandle(10, 10, 7, 8, 6),
-		structureCandle(8, 9, 6, 7, 7), // confirms second pivot
-		structureCandle(7, 12, 7, 11.5, 8), // second break: BOS
+		structureCandle(5, 7, 4, 6, 1),
+		structureCandle(6, 8, 5, 7, 2), // first pivot high
+		structureCandle(7, 7.5, 4, 5, 3),
+		structureCandle(5, 6, 3, 4, 4), // confirms first pivot
+		structureCandle(4, 10, 4, 9, 5), // first break
+		structureCandle(9, 11, 8, 10, 6), // second pivot high
+		structureCandle(10, 10, 7, 8, 7),
+		structureCandle(8, 9, 6, 7, 8), // confirms second pivot
+		structureCandle(7, 12, 7, 11.5, 9), // second break: BOS
+		structureCandle(11.5, 11.8, 9, 10, 10),
 	}
 	got, err := structure.DetectBreaks(candles, 2)
 	if err != nil {
@@ -101,8 +102,8 @@ func TestDetectBreaksOnlyConsumesSwingOnceAndFindsBOS(t *testing.T) {
 	if got[0].Kind != structure.BreakFirst || got[1].Kind != structure.BreakBOS {
 		t.Fatalf("break sequence = %#v, want first break followed by BOS", got)
 	}
-	if got[0].SwingIndex != 1 || got[0].BreakIndex != 4 ||
-		got[1].SwingIndex != 5 || got[1].BreakIndex != 8 {
+	if got[0].SwingIndex != 2 || got[0].BreakIndex != 5 ||
+		got[1].SwingIndex != 6 || got[1].BreakIndex != 9 {
 		t.Fatalf("unexpected swing/break indices: %#v", got)
 	}
 }
