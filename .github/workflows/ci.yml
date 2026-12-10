@@ -35,6 +35,26 @@ jobs:
         run: |
           go test -race -coverpkg=./internal/... -coverprofile=coverage.out ./tests/unit/...
           go tool cover -func=coverage.out
-          awk '$NF == 0 { print "UNCOVERED: " $0 }' coverage.out
+          awk '
+            $1 == "mode:" { next }
+            {
+              key = $1 " " $2 " " $3
+              count[key] += $4
+            }
+            END {
+              uncovered = 0
+              for (key in count) {
+                if (count[key] == 0) {
+                  print "UNCOVERED: " key
+                  uncovered = 1
+                }
+              }
+              if (uncovered) {
+                print "At least one internal statement has no test hit across the complete unit-test suite."
+              } else {
+                print "All internal statements were hit by at least one unit-test package."
+              }
+            }
+          ' coverage.out
       - name: Static analysis
         run: go vet ./...
