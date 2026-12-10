@@ -420,7 +420,6 @@ func TestReconstructDealsAllowsReversalOnlyForNettingAccounts(t *testing.T) {
 	}
 }
 
-
 func TestReconstructDealsRejectsOverflowingReversalWithoutClosingOldSegment(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	partial := deal(2, 1201, contracts.OrderSideSell, contracts.DealEntryOut, 1, math.MaxFloat64*0.75, start.Add(time.Minute))
