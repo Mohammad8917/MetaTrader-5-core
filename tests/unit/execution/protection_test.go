@@ -108,7 +108,6 @@ func TestExecutableAndBestExitPricesMatchSourceFixtures(t *testing.T) {
 	}
 }
 
-
 func TestProtectionRejectsUnknownSide(t *testing.T) {
 	unknown := protection.Side("SIDEWAYS")
 	if !math.IsNaN(protection.RoundProtective(unknown, 100, 0.01)) ||
