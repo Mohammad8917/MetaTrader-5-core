@@ -151,7 +151,6 @@ func TestDetectDoesNotMutateInputSwings(t *testing.T) {
 	}
 }
 
-
 func TestDetectRejectsOverflowedClusterPriceSum(t *testing.T) {
 	points := []swings.Swing{
 		{Index: 1, Price: 9e307},
