@@ -99,3 +99,22 @@ func TestDMIRejectsOverflowedTrueRangeSeed(t *testing.T) {
 		t.Fatal("expected overflowed average true range seed error")
 	}
 }
+
+
+func TestDMIComputesLargeFiniteDirectionalRatiosWithoutIntermediateOverflow(t *testing.T) {
+	high := []float64{1.1e307, 1.4e307}
+	low := []float64{0, 0}
+	close := []float64{1e307, 1.2e307}
+	plus, minus, _, err := trend.DMI(high, low, close, 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := (3e306 / 1.4e307) * 100
+	if math.IsNaN(plus[1]) || math.IsInf(plus[1], 0) ||
+		math.IsNaN(minus[1]) || math.IsInf(minus[1], 0) {
+		t.Fatalf("large finite inputs produced non-finite DI: +DI=%v -DI=%v", plus[1], minus[1])
+	}
+	if math.Abs(plus[1]-want) > 1e-10 {
+		t.Fatalf("+DI = %v, want %v", plus[1], want)
+	}
+}
