@@ -597,3 +597,22 @@ func TestReconstructDealsRejectsInOutWithoutVolumeReversal(t *testing.T) {
 		t.Fatalf("non-reversing INOUT altered netting state: trades=%#v open=%#v", trades, open)
 	}
 }
+
+
+func TestReconstructDealsIgnoresNonTradingDealTypesAndRejectsSideMismatch(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	entry := deal(1, 1801, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	entry.Type = contracts.DealTypeBuy
+	balance := deal(2, 0, contracts.OrderSideBuy, contracts.DealEntryIn, 100, 100, start.Add(time.Minute))
+	balance.Type = contracts.DealTypeBalance
+	mismatch := deal(3, 1801, contracts.OrderSideSell, contracts.DealEntryOut, 1, 110, start.Add(2*time.Minute))
+	mismatch.Type = contracts.DealTypeBuy
+	validExit := dealWithProfit(4, 1801, contracts.OrderSideSell, contracts.DealEntryOut, 1, 105, start.Add(3*time.Minute), 5)
+	validExit.Type = contracts.DealTypeSell
+
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting,
+		[]contracts.Deal{entry, balance, mismatch, validExit}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 5 {
+		t.Fatalf("non-trading/mismatched deal handling: trades=%#v open=%#v", trades, open)
+	}
+}
