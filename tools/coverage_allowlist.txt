@@ -21,7 +21,3 @@ github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/regime/classificatio
 # Netting INOUT: ReconstructDeals maintains at most one active position per
 # symbol; this second-position guard is defensive against invariant corruption.
 github.com/Mohammad8917/MetaTrader-5-core/internal/backtesting/metrics/metrics.go:338.70,339.13 1
-#
-# closeDealPosition: validDealClose immediately above validates the same exit
-# and net finiteness expressions, making this second guard unreachable.
-github.com/Mohammad8917/MetaTrader-5-core/internal/backtesting/metrics/metrics.go:500.35,502.3 1
