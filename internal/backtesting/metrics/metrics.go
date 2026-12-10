@@ -351,7 +351,9 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 					candidate.PositionID != deal.PositionByID ||
 					candidate.PositionByID != deal.PositionID ||
 					candidate.Symbol != deal.Symbol ||
-					candidate.Volume != deal.Volume ||
+					candidate.Volume != deal.Volume || candidate.Price <= 0 ||
+					!finite(candidate.Price) || !finite(candidate.Profit) ||
+					!finite(candidate.Commission) || !finite(candidate.Swap) || !finite(candidate.Fee) ||
 					!candidate.ExecutedAt.Equal(deal.ExecutedAt) ||
 					candidate.Side == deal.Side {
 					continue
