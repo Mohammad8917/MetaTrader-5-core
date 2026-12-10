@@ -153,7 +153,6 @@ func TestHurstExponentSkipsFlatSubperiodsAndUsesLargeSampleCorrection(t *testing
 	}
 }
 
-
 func TestClassifyRejectsOutOfDomainERAndADXValues(t *testing.T) {
 	cases := []struct {
 		method regime.Method
