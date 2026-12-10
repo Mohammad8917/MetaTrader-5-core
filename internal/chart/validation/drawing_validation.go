@@ -55,7 +55,11 @@ func ValidateDrawings(input []drawings.Drawing, context DrawingContext) (kept []
 
 	closes := make(map[string]float64)
 	if n := len(context.Candles); n > 0 {
-		closes[currentFrame] = context.Candles[n-1].Close
+		lastClose := context.Candles[n-1].Close
+		if !finite(lastClose) {
+			return nil, nil, fmt.Errorf("last close for timeframe %s must be finite", currentFrame)
+		}
+		closes[currentFrame] = lastClose
 	}
 	for _, frame := range context.HigherTimeframes {
 		name := strings.ToLower(strings.TrimSpace(frame.Timeframe))
@@ -64,7 +68,11 @@ func ValidateDrawings(input []drawings.Drawing, context DrawingContext) (kept []
 		}
 		timeframes[name] = true
 		if n := len(frame.Candles); n > 0 {
-			closes[name] = frame.Candles[n-1].Close
+			lastClose := frame.Candles[n-1].Close
+			if !finite(lastClose) {
+				return nil, nil, fmt.Errorf("last close for timeframe %s must be finite", name)
+			}
+			closes[name] = lastClose
 		}
 	}
 
