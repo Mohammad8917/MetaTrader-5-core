@@ -212,3 +212,20 @@ func TestValidateDrawingsUsesInProgressCandleAndRejectsInvalidContext(t *testing
 		t.Fatal("expected empty higher timeframe error")
 	}
 }
+
+
+func TestValidateDrawingsRejectsNonFiniteContextCloses(t *testing.T) {
+	for _, value := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		ctx := drawingContext()
+		ctx.Candles[0].Close = value
+		if _, _, err := validation.ValidateDrawings([]drawings.Drawing{levelDrawing("current-close")}, ctx); err == nil {
+			t.Errorf("current timeframe close %v should be rejected", value)
+		}
+
+		ctx = drawingContext()
+		ctx.HigherTimeframes[0].Candles[0].Close = value
+		if _, _, err := validation.ValidateDrawings([]drawings.Drawing{levelDrawing("higher-close")}, ctx); err == nil {
+			t.Errorf("higher timeframe close %v should be rejected", value)
+		}
+	}
+}
