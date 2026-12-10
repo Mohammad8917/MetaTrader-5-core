@@ -201,7 +201,6 @@ func finite(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
-
 // ReconstructDeals rebuilds independent MT5 positions from execution deals.
 // Netting accounts may have only one active position per symbol; hedging
 // accounts may hold multiple positions, including opposite sides, per symbol.
