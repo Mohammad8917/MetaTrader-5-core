@@ -26,6 +26,7 @@ jobs:
           if [ -n "$files" ]; then
             echo "Files requiring gofmt:"
             printf '%s\n' "$files"
+            gofmt -d $files
             exit 1
           fi
       - name: Run tests
