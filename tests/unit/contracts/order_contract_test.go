@@ -8,9 +8,9 @@ import (
 
 func TestAccountMarginModeContract(t *testing.T) {
 	tests := []struct {
-		name string
-		mode contracts.AccountMarginMode
-		valid bool
+		name    string
+		mode    contracts.AccountMarginMode
+		valid   bool
 		netting bool
 	}{
 		{"retail netting", contracts.AccountMarginModeRetailNetting, true, true},
@@ -34,7 +34,7 @@ func TestAccountMarginModeContract(t *testing.T) {
 func TestDealTypeTradingContract(t *testing.T) {
 	tests := []struct {
 		dealType contracts.DealType
-		want bool
+		want     bool
 	}{
 		{contracts.DealTypeBuy, true},
 		{contracts.DealTypeSell, true},
