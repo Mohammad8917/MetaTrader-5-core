@@ -681,7 +681,6 @@ func TestReconstructDealsRejectsOverflowedInOutRemainderValue(t *testing.T) {
 	}
 }
 
-
 func TestReconstructDealsRejectsCloseByWithoutBothOpenPositions(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	entry := deal(1, 2301, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
