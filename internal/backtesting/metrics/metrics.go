@@ -434,7 +434,7 @@ func closeDealPosition(position *OpenPosition, volume, price, cost float64, reas
 	return Trade{
 		PositionID: position.PositionID, Symbol: position.Symbol, Side: position.Side,
 		Quantity: position.Peak, OpenedAt: position.OpenedAt, ClosedAt: at.Unix(),
-		Entry: position.RemainingEntryValue / position.RemainingEntryUnits, Exit: exit,
+		Entry: position.EntryValue / position.EntryUnits, Exit: exit,
 		Gross: position.Gross, Fees: position.Fees, Net: net,
 		EntryReason: position.EntryReason, ExitReason: reason,
 	}, true
