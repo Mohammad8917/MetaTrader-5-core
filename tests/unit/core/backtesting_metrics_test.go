@@ -500,7 +500,6 @@ func TestReconstructDealsRejectsOverflowingReversalWithoutClosingOldSegment(t *t
 	}
 }
 
-
 func TestReconstructDealsPreservesBrokerExitReasons(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	cases := []struct {
