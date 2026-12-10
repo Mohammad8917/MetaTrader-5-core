@@ -161,7 +161,6 @@ func TestDetectRejectsOverflowedClusterPriceSum(t *testing.T) {
 	}
 }
 
-
 func TestRoundLevelsMatchesSourcePsychologicalLevels(t *testing.T) {
 	got, err := levels.RoundLevels(84200)
 	if err != nil {
