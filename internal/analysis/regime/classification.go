@@ -30,11 +30,11 @@ func Classify(method Method, value, threshold float64) State {
 	}
 	switch method {
 	case MethodER:
-		if threshold > 1 {
+		if threshold > 1 || value < 0 || value > 1 {
 			return StateUnknown
 		}
 	case MethodADX:
-		if threshold > 100 {
+		if threshold > 100 || value < 0 || value > 100 {
 			return StateUnknown
 		}
 	case MethodHurst:
