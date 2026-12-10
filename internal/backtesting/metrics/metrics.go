@@ -497,9 +497,6 @@ func closeDealPosition(position *OpenPosition, volume, price, profit, cost float
 	}
 	exit := position.ExitValue / position.ExitUnits
 	net := position.Gross - position.Fees
-	if !finite(exit) || !finite(net) {
-		return Trade{}, true
-	}
 	return Trade{
 		PositionID: position.PositionID, Symbol: position.Symbol, Side: position.Side,
 		Quantity: position.Peak, OpenedAt: position.OpenedAt, ClosedAt: at.Unix(),
