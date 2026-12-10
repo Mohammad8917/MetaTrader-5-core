@@ -483,7 +483,6 @@ func TestReconstructDealsPreservesBrokerExitReasons(t *testing.T) {
 	}
 }
 
-
 func TestReconstructDealsReweightsRemainingBasisAfterPartialCloseAndAdd(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
