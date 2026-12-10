@@ -36,25 +36,42 @@ jobs:
           go test -race -coverpkg=./internal/... -coverprofile=coverage.out ./...
           go tool cover -func=coverage.out
           awk '
+            FNR == NR {
+              if ($0 !~ /^[[:space:]]*#/ && NF > 0) {
+                allowed[$0] = 1
+              }
+              next
+            }
             $1 == "mode:" { next }
             {
               key = $1 " " $2
               count[key] += $3
             }
             END {
-              uncovered = 0
+              failed = 0
               for (key in count) {
                 if (count[key] == 0) {
-                  print "UNCOVERED: " key
-                  uncovered = 1
+                  if (key in allowed) {
+                    seen[key] = 1
+                    print "ALLOWLISTED DEFENSIVE PATH: " key
+                  } else {
+                    print "UNREVIEWED UNCOVERED PATH: " key
+                    failed = 1
+                  }
                 }
               }
-              if (uncovered) {
-                print "At least one internal statement has no test hit across the complete unit-test suite."
-              } else {
-                print "All internal statements were hit by at least one unit-test package."
+              for (key in allowed) {
+                if (!(key in seen)) {
+                  print "STALE COVERAGE ALLOWLIST ENTRY: " key
+                  failed = 1
+                }
               }
+              if (failed) {
+                print "Coverage audit failed: review every uncovered path; do not weaken tests."
+                exit 1
+              }
+              print "Coverage audit passed: all uncovered paths are explicitly reviewed."
             }
-          ' coverage.out
+          ' tools/coverage_allowlist.txt coverage.out
       - name: Static analysis
         run: go vet ./...
