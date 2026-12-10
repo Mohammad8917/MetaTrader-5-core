@@ -618,3 +618,38 @@ func TestReconstructDealsIgnoresNonTradingDealTypesAndRejectsSideMismatch(t *tes
 		t.Fatalf("non-trading/mismatched deal handling: trades=%#v open=%#v", trades, open)
 	}
 }
+
+
+func TestReconstructDealsPairsRepeatedCloseByExecutionsByOrderTicket(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	longFirst := deal(3, 1901, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 110, start.Add(time.Minute))
+	longFirst.OrderTicket = 2001
+	longFirst.PositionByID = 1902
+	longFirst.Profit = 2
+	shortFirst := deal(4, 1902, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 100, start.Add(time.Minute))
+	shortFirst.OrderTicket = 2001
+	shortFirst.PositionByID = 1901
+	longSecond := deal(5, 1901, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 111, start.Add(2*time.Minute))
+	longSecond.OrderTicket = 2002
+	longSecond.PositionByID = 1902
+	longSecond.Profit = 3
+	shortSecond := deal(6, 1902, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 99, start.Add(2*time.Minute))
+	shortSecond.OrderTicket = 2002
+	shortSecond.PositionByID = 1901
+
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		deal(1, 1901, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 100, start),
+		deal(2, 1902, contracts.OrderSideSell, contracts.DealEntryIn, 2, 110, start),
+		longFirst, shortFirst, longSecond, shortSecond,
+	}, time.Time{})
+	if len(trades) != 2 || len(open) != 0 {
+		t.Fatalf("repeated close-by pairs trades=%#v open=%#v", trades, open)
+	}
+	var totalProfit float64
+	for _, trade := range trades {
+		totalProfit += trade.Gross
+	}
+	if totalProfit != 5 {
+		t.Fatalf("repeated close-by total profit = %v, want 5", totalProfit)
+	}
+}
