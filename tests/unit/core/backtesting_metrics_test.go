@@ -500,11 +500,11 @@ func TestReconstructDealsAllowsReversalOnlyForNettingAccounts(t *testing.T) {
 func TestReconstructDealsRejectsOverflowingReversalWithoutClosingOldSegment(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	partial := deal(2, 1201, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(time.Minute))
-	partial.Profit = math.MaxFloat64*0.75
+	partial.Profit = math.MaxFloat64 * 0.75
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
 		deal(1, 1201, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 1, start),
 		partial,
-		dealWithProfit(3, 1201, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 102, start.Add(2*time.Minute), math.MaxFloat64 * 0.75),
+		dealWithProfit(3, 1201, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 102, start.Add(2*time.Minute), math.MaxFloat64*0.75),
 		dealWithProfit(4, 1201, contracts.OrderSideSell, contracts.DealEntryOut, 1, 2, start.Add(3*time.Minute), 1),
 	}, time.Time{})
 	if len(trades) != 1 || len(open) != 0 || trades[0].Side != contracts.OrderSideBuy {
