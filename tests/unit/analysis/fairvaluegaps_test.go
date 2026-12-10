@@ -2,6 +2,7 @@ package analysis_test
 
 import (
 	"math"
+	"reflect"
 	"testing"
 	"time"
 
@@ -269,5 +270,18 @@ func TestDetectRejectsNonFiniteNormalizedMeasurements(t *testing.T) {
 	}
 	if _, err := fairvaluegaps.Detect(large, 1e307, -1e308, 1); err == nil {
 		t.Fatal("expected distance/ATR overflow to be rejected")
+	}
+}
+
+
+func TestDetectDoesNotMutateInputCandles(t *testing.T) {
+	candles := fvgScenario()
+	before := append([]contracts.Candle(nil), candles...)
+
+	if _, err := fairvaluegaps.Detect(candles, 1, 100, 3); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(candles, before) {
+		t.Fatal("Detect mutated the input candles")
 	}
 }
