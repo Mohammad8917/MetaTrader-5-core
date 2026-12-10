@@ -342,6 +342,11 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				deal.Volume > position.Quantity+position.Peak*1e-9 {
 				continue
 			}
+			if paired := positions[deal.PositionByID]; paired != nil &&
+				(paired.Symbol != deal.Symbol || paired.Side == position.Side ||
+					deal.Volume > paired.Quantity+paired.Peak*1e-9) {
+				continue
+			}
 			if !validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) {
 				continue
 			}
