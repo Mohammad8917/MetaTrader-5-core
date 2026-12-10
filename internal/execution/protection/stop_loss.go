@@ -14,16 +14,27 @@ const (
 	SideSell Side = "SELL"
 )
 
+func validSide(side Side) bool {
+	return side == SideBuy || side == SideSell
+}
+
 func sign(side Side) float64 {
-	if side == SideSell {
+	switch side {
+	case SideBuy:
+		return 1
+	case SideSell:
 		return -1
+	default:
+		return math.NaN()
 	}
-	return 1
 }
 
 // RoundProtective rounds a stop toward greater protection: up for a buy and
 // down for a sell. A non-positive tick leaves the level unchanged.
 func RoundProtective(side Side, level, tick float64) float64 {
+	if !validSide(side) {
+		return math.NaN()
+	}
 	if tick <= 0 {
 		return level
 	}
@@ -37,6 +48,9 @@ func RoundProtective(side Side, level, tick float64) float64 {
 // RoundAway rounds a stop away from the market: down for a buy and up for a
 // sell, preserving at least the requested distance.
 func RoundAway(side Side, level, tick float64) float64 {
+	if !validSide(side) {
+		return math.NaN()
+	}
 	if tick <= 0 {
 		return level
 	}
@@ -49,6 +63,9 @@ func RoundAway(side Side, level, tick float64) float64 {
 
 // Tighter reports whether level improves protection by more than step.
 func Tighter(side Side, level, current, step float64) bool {
+	if !validSide(side) {
+		return false
+	}
 	if current <= 0 {
 		return level > 0
 	}
@@ -58,6 +75,9 @@ func Tighter(side Side, level, current, step float64) bool {
 // OnLosingSide reports whether a stop remains beyond the broker's minimum
 // stop distance on the losing side of the current exit price.
 func OnLosingSide(side Side, level, exit, stops float64) bool {
+	if !validSide(side) {
+		return false
+	}
 	return level > 0 && sign(side)*(exit-level) > math.Max(stops, 0)
 }
 
