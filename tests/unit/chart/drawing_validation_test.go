@@ -249,3 +249,31 @@ func TestValidateDrawingsFallsBackToLastCandleAndUnknownZoneClose(t *testing.T) 
 		t.Fatalf("unknown close should preserve unbroken-state uncertainty: kept=%#v dropped=%v err=%v", kept, dropped, err)
 	}
 }
+
+
+func TestValidateDrawingsDoesNotMutateInput(t *testing.T) {
+	input := drawings.Drawing{
+		ID: "  zone-copy  ", Kind: "SUPPLY", Label: "  supply zone  ",
+		Bias: "invalid", Timeframe: "M15", From: "2026-12-01T10:00:00+02:00",
+		Low: floatPointer(105), High: floatPointer(102),
+		State: statePointer(" FRESH "),
+	}
+	original := input
+	kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{input}, drawingContext())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 1 || len(dropped) != 0 {
+		t.Fatalf("kept=%#v dropped=%v", kept, dropped)
+	}
+	if input.ID != original.ID || input.Kind != original.Kind || input.Label != original.Label ||
+		input.Bias != original.Bias || input.Timeframe != original.Timeframe || input.From != original.From ||
+		*input.Low != *original.Low || *input.High != *original.High || *input.State != *original.State {
+		t.Fatalf("input was mutated: got=%#v want=%#v", input, original)
+	}
+	if kept[0].ID != "zone-copy" || kept[0].Kind != drawings.KindSupply ||
+		kept[0].Bias != drawings.BiasNeutral || kept[0].From != "2026-12-01T08:00:00Z" ||
+		*kept[0].Low != 102 || *kept[0].High != 105 || *kept[0].State != drawings.ZoneFresh {
+		t.Fatalf("normalized output = %#v", kept[0])
+	}
+}
