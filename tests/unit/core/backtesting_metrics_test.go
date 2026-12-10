@@ -120,6 +120,13 @@ func TestOrderReasonMappings(t *testing.T) {
 		{contracts.OrderTypeStopLossLimit, metrics.ReasonStopEntry, metrics.ReasonStopLoss},
 		{contracts.OrderTypeTakeProfit, metrics.ReasonMarket, metrics.ReasonTakeProfit},
 		{contracts.OrderTypeTakeProfitLimit, metrics.ReasonMarket, metrics.ReasonTakeProfit},
+		{contracts.OrderTypeBuyLimit, metrics.ReasonLimit, metrics.ReasonLimit},
+		{contracts.OrderTypeSellLimit, metrics.ReasonLimit, metrics.ReasonLimit},
+		{contracts.OrderTypeBuyStop, metrics.ReasonStopEntry, metrics.ReasonMarket},
+		{contracts.OrderTypeSellStop, metrics.ReasonStopEntry, metrics.ReasonMarket},
+		{contracts.OrderTypeBuyStopLimit, metrics.ReasonStopEntry, metrics.ReasonMarket},
+		{contracts.OrderTypeSellStopLimit, metrics.ReasonStopEntry, metrics.ReasonMarket},
+		{contracts.OrderTypeCloseBy, metrics.ReasonMarket, metrics.ReasonCloseBy},
 	}
 	for i, tc := range cases {
 		order := contracts.Order{ID: int64(i + 1), Type: tc.kind}
