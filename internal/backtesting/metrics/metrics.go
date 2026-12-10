@@ -18,6 +18,7 @@ const (
 	ReasonStopLoss   = "stop_loss"
 	ReasonTakeProfit = "take_profit"
 	ReasonCloseBy    = "close_by"
+	ReasonStopOut    = "stop_out"
 )
 
 // Trade is a position rebuilt from filled orders, from flat to flat.
@@ -285,7 +286,7 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 			if !validDealClose(position, deal.Volume, deal.Price, cost) {
 				continue
 			}
-			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, cost, "deal_out", deal.ExecutedAt, from); done {
+			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, cost, dealExitReason(deal.Reason, "deal_out"), deal.ExecutedAt, from); done {
 				if trade.Symbol != "" {
 					closed = append(closed, trade)
 				}
@@ -311,7 +312,7 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 			if !validDealClose(position, oldQuantity, deal.Price, oldCost) {
 				continue
 			}
-			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, oldCost, "deal_inout", deal.ExecutedAt, from); done && trade.Symbol != "" {
+			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, oldCost, dealExitReason(deal.Reason, "deal_inout"), deal.ExecutedAt, from); done && trade.Symbol != "" {
 				closed = append(closed, trade)
 			}
 			delete(positions, deal.PositionID)
@@ -427,4 +428,20 @@ func closeDealPosition(position *OpenPosition, volume, price, cost float64, reas
 		Gross: position.Gross, Fees: position.Fees, Net: net,
 		EntryReason: position.EntryReason, ExitReason: reason,
 	}, true
+}
+
+
+// dealExitReason maps broker-recorded exit causes without guessing from order
+// type. Unknown and non-exit causes retain the caller's explicit fallback.
+func dealExitReason(reason contracts.DealReason, fallback string) string {
+	switch reason {
+	case contracts.DealReasonStopLoss:
+		return ReasonStopLoss
+	case contracts.DealReasonTakeProfit:
+		return ReasonTakeProfit
+	case contracts.DealReasonStopOut:
+		return ReasonStopOut
+	default:
+		return fallback
+	}
 }
