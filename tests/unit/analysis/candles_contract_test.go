@@ -93,28 +93,28 @@ func TestDescribeCandleDoesNotAppendPreviousCandlePatterns(t *testing.T) {
 	}{
 		{
 			name:     "bullish engulfing geometry remains strong bullish only",
-			current: patternCandle(100.5, 106.5, 100, 106),
+			current:  patternCandle(100.5, 106.5, 100, 106),
 			previous: patternCandle(105, 106, 100, 101),
 			atr:      2,
 			want:     "strong bullish candle",
 		},
 		{
 			name:     "bearish engulfing geometry remains strong bearish only",
-			current: patternCandle(104, 106, 94, 95),
+			current:  patternCandle(104, 106, 94, 95),
 			previous: patternCandle(100, 104, 96, 103),
 			atr:      2,
 			want:     "strong bearish candle",
 		},
 		{
 			name:     "inside bar relation is not emitted",
-			current: patternCandle(103, 104, 102, 103.1),
+			current:  patternCandle(103, 104, 102, 103.1),
 			previous: patternCandle(105, 106, 100, 101),
 			atr:      2,
 			want:     "doji",
 		},
 		{
 			name:     "outside bar relation is not emitted",
-			current: patternCandle(99, 105, 95, 102),
+			current:  patternCandle(99, 105, 95, 102),
 			previous: patternCandle(100, 102, 98, 101),
 			atr:      2,
 			want:     "",
