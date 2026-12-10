@@ -273,7 +273,6 @@ func TestDetectRejectsNonFiniteNormalizedMeasurements(t *testing.T) {
 	}
 }
 
-
 func TestDetectDoesNotMutateInputCandles(t *testing.T) {
 	candles := fvgScenario()
 	before := append([]contracts.Candle(nil), candles...)
