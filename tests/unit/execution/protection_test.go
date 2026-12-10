@@ -107,3 +107,24 @@ func TestExecutableAndBestExitPricesMatchSourceFixtures(t *testing.T) {
 		t.Fatalf("invalid spread fallback = %v, want 99", got)
 	}
 }
+
+
+func TestProtectionRejectsUnknownSide(t *testing.T) {
+	unknown := protection.Side("SIDEWAYS")
+	if !math.IsNaN(protection.RoundProtective(unknown, 100, 0.01)) ||
+		!math.IsNaN(protection.RoundAway(unknown, 100, 0.01)) ||
+		protection.Tighter(unknown, 101, 100, 0.01) ||
+		protection.OnLosingSide(unknown, 99, 100, 0) {
+		t.Fatal("unknown side must not be interpreted as BUY or SELL")
+	}
+	if !math.IsNaN(protection.BreakevenLevel(unknown, 100, 0.1, 1, 0, 0.01)) ||
+		!math.IsNaN(protection.TrailingLevel(unknown, 100, 0.5, 1, 0.01)) ||
+		protection.Favorable(unknown, 100, 103, 1) != 0 {
+		t.Fatal("protection calculations must reject an unknown side")
+	}
+	quote := protection.MarketQuote{Close: 100, High: 101, Low: 99, Ask: 100.2}
+	if !math.IsNaN(protection.ExitPrice(unknown, quote)) ||
+		!math.IsNaN(protection.BestExit(unknown, quote)) {
+		t.Fatal("quote calculations must reject an unknown side")
+	}
+}
