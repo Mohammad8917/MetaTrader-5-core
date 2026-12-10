@@ -430,7 +430,6 @@ func closeDealPosition(position *OpenPosition, volume, price, cost float64, reas
 	}, true
 }
 
-
 // dealExitReason maps broker-recorded exit causes without guessing from order
 // type. Unknown and non-exit causes retain the caller's explicit fallback.
 func dealExitReason(reason contracts.DealReason, fallback string) string {
