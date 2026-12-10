@@ -298,7 +298,6 @@ func TestReconstructDealsRejectsInvalidModeAndMalformedDeals(t *testing.T) {
 	}
 }
 
-
 func TestReconstructDealsHandlesPartialFillsAndPartialCloses(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	first := deal(1, 303, contracts.OrderSideBuy, contracts.DealEntryIn, 0.4, 100, start)
