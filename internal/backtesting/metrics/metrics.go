@@ -272,40 +272,9 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 		position := positions[deal.PositionID]
 		switch deal.Entry {
 		case contracts.DealEntryIn:
-			isNewPosition := position == nil
-			if position != nil {
-				if position.Symbol != deal.Symbol || position.Side != deal.Side {
-					continue
-				}
-			} else {
-				if mode.IsNetting() && hasActiveSymbolPosition(positions, deal.Symbol, deal.PositionID) {
-					continue
-				}
-				position = &OpenPosition{
-					PositionID: deal.PositionID, Symbol: deal.Symbol, Side: deal.Side,
-					OpenedAt: deal.ExecutedAt.Unix(), EntryReason: "deal_in",
-				}
-			}
-			quantity := position.Quantity + deal.Volume
-			entryValue := position.EntryValue + deal.Price*deal.Volume
-			entryUnits := position.EntryUnits + deal.Volume
-			remainingEntryValue := position.RemainingEntryValue + deal.Price*deal.Volume
-			remainingEntryUnits := position.RemainingEntryUnits + deal.Volume
-			fees := position.Fees + cost
-			if !finite(quantity) || !finite(entryValue) || !finite(entryUnits) ||
-				!finite(remainingEntryValue) || !finite(remainingEntryUnits) || !finite(fees) {
+			if !applyDealEntryIn(mode, positions, deal, cost) {
 				continue
 			}
-			if isNewPosition {
-				positions[deal.PositionID] = position
-			}
-			position.Quantity = quantity
-			position.Peak = math.Max(position.Peak, quantity)
-			position.EntryValue = entryValue
-			position.EntryUnits = entryUnits
-			position.RemainingEntryValue = remainingEntryValue
-			position.RemainingEntryUnits = remainingEntryUnits
-			position.Fees = fees
 		case contracts.DealEntryOut:
 			if position == nil || position.Symbol != deal.Symbol ||
 				position.Side == deal.Side || deal.Volume > position.Quantity+position.Peak*1e-9 {
@@ -358,6 +327,52 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 		}
 	}
 	return closed, positions
+}
+
+// applyDealEntryIn applies one entry deal to its position.
+// It returns false when the deal must be ignored.
+func applyDealEntryIn(
+	mode contracts.AccountMarginMode,
+	positions map[uint64]*OpenPosition,
+	deal contracts.Deal,
+	cost float64,
+) bool {
+	position := positions[deal.PositionID]
+	isNewPosition := position == nil
+	if position != nil {
+		if position.Symbol != deal.Symbol || position.Side != deal.Side {
+			return false
+		}
+	} else {
+		if mode.IsNetting() && hasActiveSymbolPosition(positions, deal.Symbol, deal.PositionID) {
+			return false
+		}
+		position = &OpenPosition{
+			PositionID: deal.PositionID, Symbol: deal.Symbol, Side: deal.Side,
+			OpenedAt: deal.ExecutedAt.Unix(), EntryReason: "deal_in",
+		}
+	}
+	quantity := position.Quantity + deal.Volume
+	entryValue := position.EntryValue + deal.Price*deal.Volume
+	entryUnits := position.EntryUnits + deal.Volume
+	remainingEntryValue := position.RemainingEntryValue + deal.Price*deal.Volume
+	remainingEntryUnits := position.RemainingEntryUnits + deal.Volume
+	fees := position.Fees + cost
+	if !finite(quantity) || !finite(entryValue) || !finite(entryUnits) ||
+		!finite(remainingEntryValue) || !finite(remainingEntryUnits) || !finite(fees) {
+		return false
+	}
+	if isNewPosition {
+		positions[deal.PositionID] = position
+	}
+	position.Quantity = quantity
+	position.Peak = math.Max(position.Peak, quantity)
+	position.EntryValue = entryValue
+	position.EntryUnits = entryUnits
+	position.RemainingEntryValue = remainingEntryValue
+	position.RemainingEntryUnits = remainingEntryUnits
+	position.Fees = fees
+	return true
 }
 
 func validDealInput(deal contracts.Deal) bool {
