@@ -725,3 +725,34 @@ func TestReconstructDealsRejectsCloseByExceedingOpenPositionVolume(t *testing.T)
 		t.Fatalf("oversized close-by volume should be rejected: trades=%#v open=%#v", trades, open)
 	}
 }
+
+// TestReconstructDealsRejectsOverflowingEntryWithoutMutatingPositionState
+// verifies that rejected entry additions and rejected new positions are atomic.
+func TestReconstructDealsRejectsOverflowingEntryWithoutMutatingPositionState(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	invalidExistingAdd := deal(2, 2601, contracts.OrderSideBuy, contracts.DealEntryIn, 2, math.MaxFloat64, start.Add(time.Minute))
+	firstClose := dealWithProfit(3, 2601, contracts.DealEntryOut, 1, 101, start.Add(2*time.Minute), 1)
+
+	invalidNewEntry := deal(4, 2602, contracts.OrderSideBuy, contracts.DealEntryIn, 2, math.MaxFloat64, start.Add(3*time.Minute))
+	validNewEntry := deal(5, 2602, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 200, start.Add(4*time.Minute))
+	secondClose := dealWithProfit(6, 2602, contracts.DealEntryOut, 1, 201, start.Add(5*time.Minute), 1)
+
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
+		deal(1, 2601, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		invalidExistingAdd, firstClose,
+		invalidNewEntry, validNewEntry, secondClose,
+	}, time.Time{})
+
+	if len(trades) != 2 || len(open) != 0 {
+		t.Fatalf("overflowing entries changed reconstructed state: trades=%#v open=%#v", trades, open)
+	}
+	first, second := trades[0], trades[1]
+	if first.PositionID != 2601 || first.Quantity != 1 || first.Entry != 100 ||
+		first.OpenedAt != start.Unix() || first.Gross != 1 {
+		t.Fatalf("existing position changed after rejected add: %#v", first)
+	}
+	if second.PositionID != 2602 || second.Quantity != 1 || second.Entry != 200 ||
+		second.OpenedAt != start.Add(4*time.Minute).Unix() || second.Gross != 1 {
+		t.Fatalf("rejected new position was retained: %#v", second)
+	}
+}
