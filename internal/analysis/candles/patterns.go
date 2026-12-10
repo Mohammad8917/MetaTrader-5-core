@@ -4,7 +4,6 @@ package candles
 import (
 	"fmt"
 	"math"
-	"strings"
 
 	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
