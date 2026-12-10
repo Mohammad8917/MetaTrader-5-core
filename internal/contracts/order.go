@@ -2,7 +2,27 @@ package contracts
 
 import "time"
 
-// OrderSide is the direction of an order or position.
+// AccountMarginMode is the MT5 account position-management mode.
+type AccountMarginMode string
+
+const (
+	AccountMarginModeRetailNetting AccountMarginMode = "RETAIL_NETTING"
+	AccountMarginModeExchange      AccountMarginMode = "EXCHANGE"
+	AccountMarginModeRetailHedging AccountMarginMode = "RETAIL_HEDGING"
+)
+
+// IsNetting reports whether the MT5 margin mode maintains one net position per
+// symbol. Exchange accounts use netting semantics too.
+func (mode AccountMarginMode) IsNetting() bool {
+	return mode == AccountMarginModeRetailNetting || mode == AccountMarginModeExchange
+}
+
+// IsValid reports whether mode is one of the MT5 account margin modes.
+func (mode AccountMarginMode) IsValid() bool {
+	return mode.IsNetting() || mode == AccountMarginModeRetailHedging
+}
+
+// OrderSide is the direction of an order, deal, or position.
 type OrderSide string
 
 const (
@@ -23,28 +43,87 @@ const (
 	OrderTypeTakeProfitLimit OrderType = "TAKE_PROFIT_LIMIT"
 )
 
-// OrderStatus is the lifecycle state of an order.
+// OrderStatus is the lifecycle state of an order, not a deal or position state.
 type OrderStatus string
 
 const (
-	OrderStatusNew      OrderStatus = "NEW"
-	OrderStatusFilled   OrderStatus = "FILLED"
-	OrderStatusCanceled OrderStatus = "CANCELED"
+	OrderStatusStarted        OrderStatus = "STARTED"
+	OrderStatusNew            OrderStatus = "NEW"
+	OrderStatusRequestAdd     OrderStatus = "REQUEST_ADD"
+	OrderStatusRequestModify  OrderStatus = "REQUEST_MODIFY"
+	OrderStatusRequestCancel  OrderStatus = "REQUEST_CANCEL"
+	OrderStatusPlaced         OrderStatus = "PLACED"
+	OrderStatusPartiallyFilled OrderStatus = "PARTIALLY_FILLED"
+	OrderStatusFilled         OrderStatus = "FILLED"
+	OrderStatusCanceled       OrderStatus = "CANCELED"
+	OrderStatusRejected       OrderStatus = "REJECTED"
+	OrderStatusExpired        OrderStatus = "EXPIRED"
 )
 
-// Order is the normalized execution record consumed by execution and
-// backtesting modules. Times are UTC instants; Quantity and Price are positive
-// broker units and price units respectively.
+// Order is the normalized execution request/record consumed by execution and
+// backtesting modules. Ticket and PositionID are MT5 identifiers when known.
+// Quantity remains the legacy requested quantity for compatibility; the
+// explicit volume fields distinguish requested, executed, and remaining units.
 type Order struct {
-	ID        int64
-	Symbol    string
-	Side      OrderSide
-	Type      OrderType
-	Status    OrderStatus
-	Quantity  float64
-	Price     float64
-	Fee       float64
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	GroupID   *int64
+	ID              int64
+	Ticket          uint64
+	PositionID      uint64
+	Symbol          string
+	Side            OrderSide
+	Type            OrderType
+	Status          OrderStatus
+	Quantity        float64
+	RequestedVolume float64
+	ExecutedVolume  float64
+	RemainingVolume float64
+	Price           float64
+	Fee             float64
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	GroupID         *int64
+}
+
+// DealEntry describes how an execution deal changes a position.
+type DealEntry string
+
+const (
+	DealEntryIn    DealEntry = "IN"
+	DealEntryOut   DealEntry = "OUT"
+	DealEntryInOut DealEntry = "INOUT"
+	DealEntryOutBy DealEntry = "OUT_BY"
+)
+
+// Deal is one broker execution. A single order may produce multiple deals;
+// position identity and entry semantics therefore belong to the deal record.
+type Deal struct {
+	Ticket          uint64
+	OrderTicket     uint64
+	PositionID      uint64
+	PositionByID    uint64
+	Symbol          string
+	Side            OrderSide
+	Entry           DealEntry
+	Volume          float64
+	Price           float64
+	Profit          float64
+	Commission      float64
+	Swap            float64
+	Fee             float64
+	ExecutedAt      time.Time
+}
+
+// Position is the current broker position snapshot. Identifier is the stable
+// MT5 POSITION_IDENTIFIER; Ticket is the operational POSITION_TICKET and may
+// change during a netting reversal.
+type Position struct {
+	Identifier uint64
+	Ticket     uint64
+	Symbol     string
+	Side       OrderSide
+	Volume     float64
+	OpenPrice  float64
+	StopLoss   float64
+	TakeProfit float64
+	OpenedAt   time.Time
+	UpdatedAt  time.Time
 }
