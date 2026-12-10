@@ -457,3 +457,29 @@ func TestReconstructDealsCloseByIsAtomicWhenOnePositionWouldOverflow(t *testing.
 		t.Fatalf("close-by partially mutated positions: trades=%#v open=%#v", trades, open)
 	}
 }
+
+
+func TestReconstructDealsPreservesBrokerExitReasons(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name   string
+		reason contracts.DealReason
+		want   string
+	}{
+		{"stop loss", contracts.DealReasonStopLoss, metrics.ReasonStopLoss},
+		{"take profit", contracts.DealReasonTakeProfit, metrics.ReasonTakeProfit},
+		{"stop out", contracts.DealReasonStopOut, metrics.ReasonStopOut},
+		{"client close fallback", contracts.DealReasonClient, "deal_out"},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := deal(1, uint64(1400+i), contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+			exit := deal(2, uint64(1400+i), contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(time.Minute))
+			exit.Reason = tc.reason
+			trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry, exit}, time.Time{})
+			if len(trades) != 1 || len(open) != 0 || trades[0].ExitReason != tc.want {
+				t.Fatalf("exit reason = %#v, want %q", trades, tc.want)
+			}
+		})
+	}
+}
