@@ -337,67 +337,86 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 					OpenedAt: deal.ExecutedAt.Unix(), EntryReason: "deal_inout",
 				}
 			}
-		case contracts.DealEntryOutBy:
-			if mode != contracts.AccountMarginModeRetailHedging || deal.PositionByID == 0 ||
-				deal.PositionByID == deal.PositionID {
-				continue
-			}
-			// A close-by execution is represented by two reciprocal OUT_BY deals.
-			// Validate both legs before mutating either position, then apply both.
-			pairIndex := -1
-			for candidateIndex, candidate := range sorted {
-				if candidateIndex == dealIndex || handledCloseBy[candidateIndex] ||
-					candidate.Entry != contracts.DealEntryOutBy ||
-					candidate.PositionID != deal.PositionByID ||
-					candidate.PositionByID != deal.PositionID ||
-					candidate.Symbol != deal.Symbol ||
-					candidate.Volume != deal.Volume || candidate.Price <= 0 ||
-					!finite(candidate.Price) || !finite(candidate.Profit) ||
-					!finite(candidate.Commission) || !finite(candidate.Swap) || !finite(candidate.Fee) ||
-					!candidate.ExecutedAt.Equal(deal.ExecutedAt) ||
-					candidate.Side == deal.Side {
-					continue
-				}
-				pairIndex = candidateIndex
-				break
-			}
-			if pairIndex < 0 {
-				continue
-			}
-			pairedDeal := sorted[pairIndex]
-			pairedPosition := positions[pairedDeal.PositionID]
-			if position == nil || pairedPosition == nil ||
-				position.PositionID == pairedPosition.PositionID ||
-				position.Symbol != deal.Symbol || pairedPosition.Symbol != deal.Symbol ||
-				position.Side == deal.Side || pairedPosition.Side == pairedDeal.Side ||
-				position.Side != pairedDeal.Side || pairedPosition.Side != deal.Side {
-				continue
-			}
-			pairedCost := pairedDeal.Commission + pairedDeal.Fee - pairedDeal.Swap
-			if !finite(pairedCost) ||
-				!validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) ||
-				!validDealClose(pairedPosition, pairedDeal.Volume, pairedDeal.Price, pairedDeal.Profit, pairedCost) {
-				continue
-			}
-			firstTrade, firstDone := closeDealPosition(position, deal.Volume, deal.Price, deal.Profit, cost, ReasonCloseBy, deal.ExecutedAt, from)
-			secondTrade, secondDone := closeDealPosition(pairedPosition, pairedDeal.Volume, pairedDeal.Price, pairedDeal.Profit, pairedCost, ReasonCloseBy, pairedDeal.ExecutedAt, from)
-			handledCloseBy[dealIndex] = true
-			handledCloseBy[pairIndex] = true
-			if firstDone {
-				if firstTrade.Symbol != "" {
-					closed = append(closed, firstTrade)
-				}
-				delete(positions, deal.PositionID)
-			}
-			if secondDone {
-				if secondTrade.Symbol != "" {
-					closed = append(closed, secondTrade)
-				}
-				delete(positions, pairedDeal.PositionID)
-			}
+
 		}
 	}
 	return closed, positions
+}
+
+func validDealInput(deal contracts.Deal) bool {
+	return deal.PositionID != 0 && deal.Symbol != "" &&
+		(deal.Side == contracts.OrderSideBuy || deal.Side == contracts.OrderSideSell) &&
+		finite(deal.Volume) && finite(deal.Price) && finite(deal.Profit) &&
+		finite(deal.Commission) && finite(deal.Swap) && finite(deal.Fee) &&
+		deal.Volume > 0 && deal.Price > 0
+}
+
+func findCloseByPair(deals []contracts.Deal, index int) int {
+	deal := deals[index]
+	if deal.PositionID == 0 || deal.PositionByID == 0 || deal.PositionByID == deal.PositionID {
+		return -1
+	}
+	match := -1
+	for candidateIndex, candidate := range deals {
+		if candidateIndex == index || candidate.Entry != contracts.DealEntryOutBy ||
+			candidate.PositionID != deal.PositionByID || candidate.PositionByID != deal.PositionID ||
+			candidate.Symbol != deal.Symbol || candidate.Side == deal.Side ||
+			!finite(candidate.Volume) || math.Abs(candidate.Volume-deal.Volume) > math.Max(candidate.Volume, deal.Volume)*1e-9 {
+			continue
+		}
+		if match >= 0 {
+			return -1
+		}
+		match = candidateIndex
+	}
+	return match
+}
+
+func applyCloseByPair(positions map[uint64]*OpenPosition, first, second contracts.Deal, from time.Time) ([]Trade, bool) {
+	if !validDealInput(first) || !validDealInput(second) ||
+		first.Entry != contracts.DealEntryOutBy || second.Entry != contracts.DealEntryOutBy ||
+		first.PositionID == second.PositionID ||
+		first.PositionByID != second.PositionID || second.PositionByID != first.PositionID ||
+		first.Symbol != second.Symbol || first.Side == second.Side ||
+		math.Abs(first.Volume-second.Volume) > math.Max(first.Volume, second.Volume)*1e-9 {
+		return nil, false
+	}
+	firstCost := first.Commission + first.Fee - first.Swap
+	secondCost := second.Commission + second.Fee - second.Swap
+	if !finite(firstCost) || !finite(secondCost) {
+		return nil, false
+	}
+	firstPosition := positions[first.PositionID]
+	secondPosition := positions[second.PositionID]
+	if firstPosition == nil || secondPosition == nil ||
+		firstPosition.Symbol != first.Symbol || secondPosition.Symbol != second.Symbol ||
+		firstPosition.Side == secondPosition.Side ||
+		firstPosition.Side == first.Side || secondPosition.Side == second.Side ||
+		!validDealClose(firstPosition, first.Volume, first.Price, first.Profit, firstCost) ||
+		!validDealClose(secondPosition, second.Volume, second.Price, second.Profit, secondCost) {
+		return nil, false
+	}
+	firstCopy, secondCopy := *firstPosition, *secondPosition
+	firstTrade, firstClosed := closeDealPosition(&firstCopy, first.Volume, first.Price, first.Profit, firstCost, ReasonCloseBy, first.ExecutedAt, from)
+	secondTrade, secondClosed := closeDealPosition(&secondCopy, second.Volume, second.Price, second.Profit, secondCost, ReasonCloseBy, second.ExecutedAt, from)
+	if firstClosed {
+		delete(positions, first.PositionID)
+	} else {
+		positions[first.PositionID] = &firstCopy
+	}
+	if secondClosed {
+		delete(positions, second.PositionID)
+	} else {
+		positions[second.PositionID] = &secondCopy
+	}
+	var trades []Trade
+	if firstTrade.Symbol != "" {
+		trades = append(trades, firstTrade)
+	}
+	if secondTrade.Symbol != "" {
+		trades = append(trades, secondTrade)
+	}
+	return trades, true
 }
 
 func hasActiveSymbolPosition(positions map[uint64]*OpenPosition, symbol string, except uint64) bool {
