@@ -61,8 +61,11 @@ func DMI(high, low, close []float64, diLength, adxSmoothing int) (plusDI, minusD
 	lastPlus, lastMinus := math.NaN(), math.NaN()
 	for i := range close {
 		if averageTR[i] > 0 && !math.IsNaN(averagePlus[i]) && !math.IsNaN(averageMinus[i]) {
-			lastPlus = 100 * averagePlus[i] / averageTR[i]
-			lastMinus = 100 * averageMinus[i] / averageTR[i]
+			lastPlus = (averagePlus[i] / averageTR[i]) * 100
+			lastMinus = (averageMinus[i] / averageTR[i]) * 100
+			if !finite(lastPlus) || !finite(lastMinus) {
+				return nil, nil, nil, fmt.Errorf("DMI at bar %d produced a non-finite directional indicator", i)
+			}
 		}
 		plusDI[i], minusDI[i] = lastPlus, lastMinus
 		sum := lastPlus + lastMinus
