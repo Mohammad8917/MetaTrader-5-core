@@ -13,15 +13,17 @@ func TestReconstructDealsRejectsAmbiguousCloseByPair(t *testing.T) {
 	long := deal(1, 101, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
 	short := deal(2, 202, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, at)
 
-	firstLongExit := deal(3, 101, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
-	firstLongExit.PositionByID = 202
-	firstShortExit := deal(4, 202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
-	firstShortExit.PositionByID = 101
-	duplicateShortExit := deal(5, 202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
-	duplicateShortExit.PositionByID = 101
+	longExitA := deal(3, 101, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
+	longExitA.PositionByID = 202
+	longExitB := deal(4, 101, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
+	longExitB.PositionByID = 202
+	shortExitA := deal(5, 202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
+	shortExitA.PositionByID = 101
+	shortExitB := deal(6, 202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
+	shortExitB.PositionByID = 101
 
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
-		[]contracts.Deal{long, short, firstLongExit, firstShortExit, duplicateShortExit}, time.Time{})
+		[]contracts.Deal{long, short, longExitA, longExitB, shortExitA, shortExitB}, time.Time{})
 	if len(trades) != 0 {
 		t.Fatalf("ambiguous close-by execution must not close trades: %#v", trades)
 	}
