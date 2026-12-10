@@ -250,7 +250,6 @@ func TestValidateDrawingsFallsBackToLastCandleAndUnknownZoneClose(t *testing.T) 
 	}
 }
 
-
 func TestValidateDrawingsDoesNotMutateInput(t *testing.T) {
 	input := drawings.Drawing{
 		ID: "  zone-copy  ", Kind: "SUPPLY", Label: "  supply zone  ",
