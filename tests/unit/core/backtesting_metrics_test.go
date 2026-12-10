@@ -374,7 +374,6 @@ func TestReconstructDealsRejectsInvalidCloseByAndNettingConflicts(t *testing.T) 
 	}
 }
 
-
 func TestReconstructDealsRejectsOverflowWithoutCorruptingPosition(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	badEntry := deal(1, 909, contracts.OrderSideBuy, contracts.DealEntryIn, 2, math.MaxFloat64, start)
