@@ -40,21 +40,21 @@ type Trade struct {
 
 // OpenPosition is the remaining state of a position after the last fill.
 type OpenPosition struct {
-	PositionID  uint64
-	Symbol      string
-	Side        contracts.OrderSide
-	Quantity    float64
-	Peak        float64
+	PositionID          uint64
+	Symbol              string
+	Side                contracts.OrderSide
+	Quantity            float64
+	Peak                float64
 	EntryValue          float64
 	EntryUnits          float64
 	RemainingEntryValue float64
 	RemainingEntryUnits float64
-	ExitValue   float64
-	ExitUnits   float64
-	Gross       float64
-	Fees        float64
-	OpenedAt    int64
-	EntryReason string
+	ExitValue           float64
+	ExitUnits           float64
+	Gross               float64
+	Fees                float64
+	OpenedAt            int64
+	EntryReason         string
 }
 
 // Point is an equity observation, timestamped in Unix seconds.
