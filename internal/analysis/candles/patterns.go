@@ -9,8 +9,8 @@ import (
 	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
-// Shape contains normalized candle geometry and recognized price-action
-// patterns. Ratios are percentages except RangeATR.
+// Shape contains normalized candle geometry and the first recognized
+// geometric pattern. Ratios are percentages except RangeATR.
 type Shape struct {
 	Direction    string
 	RangeATR     float64
@@ -21,9 +21,11 @@ type Shape struct {
 	Pattern      string
 }
 
-// Describe measures a candle and recognizes its primary shape plus a pattern
-// relative to the preceding candle. A non-positive or NaN ATR leaves RangeATR
-// unknown; an infinite ATR is rejected.
+// Describe measures the current candle and recognizes at most one geometric
+// pattern, using this precedence: doji, bullish pin bar, bearish pin bar, then
+// strong candle. Patterns relative to previous are not included. A non-nil
+// previous candle is still validated for input integrity. A non-positive or
+// NaN ATR leaves RangeATR unknown; either infinite ATR is rejected.
 func Describe(candle contracts.Candle, previous *contracts.Candle, atr float64) (Shape, error) {
 	if err := validateCandle(candle); err != nil {
 		return Shape{}, fmt.Errorf("current candle: %w", err)
@@ -69,33 +71,20 @@ func Describe(candle contracts.Candle, previous *contracts.Candle, atr float64) 
 	shape.LowerWickPct = lower / span * 100
 	shape.CloseInRange = (candle.Close - candle.Low) / span
 
-	var patterns []string
 	switch {
 	case body <= 0.1*span:
-		patterns = append(patterns, "doji")
+		shape.Pattern = "doji"
 	case lower >= 0.6*span && body <= 0.35*span:
-		patterns = append(patterns, "bullish pin bar (long lower wick)")
+		shape.Pattern = "bullish pin bar (long lower wick)"
 	case upper >= 0.6*span && body <= 0.35*span:
-		patterns = append(patterns, "bearish pin bar (long upper wick)")
+		shape.Pattern = "bearish pin bar (long upper wick)"
 	case body >= 0.7*span && atr > 0 && span >= 1.2*atr:
-		patterns = append(patterns, "strong "+map[bool]string{true: "bullish", false: "bearish"}[shape.Direction == "up"]+
-			" candle")
-	}
-	if previous != nil {
-		bullish, bearish := candle.Close > candle.Open, candle.Close < candle.Open
-		previousUp, previousDown := previous.Close > previous.Open, previous.Close < previous.Open
-		switch {
-		case bullish && previousDown && candle.Close >= previous.Open && candle.Open <= previous.Close:
-			patterns = append(patterns, "bullish engulfing")
-		case bearish && previousUp && candle.Close <= previous.Open && candle.Open >= previous.Close:
-			patterns = append(patterns, "bearish engulfing")
-		case candle.High <= previous.High && candle.Low >= previous.Low:
-			patterns = append(patterns, "inside bar")
-		case candle.High > previous.High && candle.Low < previous.Low:
-			patterns = append(patterns, "outside bar")
+		direction := "bearish"
+		if shape.Direction == "up" {
+			direction = "bullish"
 		}
+		shape.Pattern = "strong " + direction + " candle"
 	}
-	shape.Pattern = strings.Join(patterns, ", ")
 	return shape, nil
 }
 
