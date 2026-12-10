@@ -286,7 +286,7 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				delete(positions, deal.PositionID)
 			}
 		case contracts.DealEntryInOut:
-			if position == nil || position.Symbol != deal.Symbol || position.Side == deal.Side ||
+			if !mode.IsNetting() || position == nil || position.Symbol != deal.Symbol || position.Side == deal.Side ||
 				deal.Volume+position.Peak*1e-9 < position.Quantity {
 				continue
 			}
@@ -374,8 +374,14 @@ func validDealClose(position *OpenPosition, volume, price, cost float64) bool {
 	exitValue := position.ExitValue + price*volume
 	exitUnits := position.ExitUnits + volume
 	quantity := position.Quantity - volume
-	return finite(average) && finite(gross) && finite(fees) && finite(exitValue) &&
-		finite(exitUnits) && finite(quantity) && exitUnits > 0
+	if !finite(average) || !finite(gross) || !finite(fees) || !finite(exitValue) ||
+		!finite(exitUnits) || !finite(quantity) || exitUnits <= 0 {
+		return false
+	}
+	if quantity <= position.Peak*1e-9 {
+		return finite(exitValue/exitUnits) && finite(gross-fees)
+	}
+	return true
 }
 
 func closeDealPosition(position *OpenPosition, volume, price, cost float64, reason string, at, from time.Time) (Trade, bool) {
