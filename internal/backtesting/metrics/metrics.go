@@ -296,7 +296,6 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 	return closed, positions
 }
 
-
 // applyDealEntryOut applies one reduction deal without changing state when it
 // is invalid. The bool reports whether the position was fully closed.
 func applyDealEntryOut(
