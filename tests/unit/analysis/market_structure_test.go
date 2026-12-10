@@ -1,6 +1,7 @@
 package analysis_test
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -128,5 +129,52 @@ func TestDetectBreaksRejectsInvalidStrengthAndOHLC(t *testing.T) {
 	bad := structureCandle(2, 1, 0, 1, 0)
 	if _, err := structure.DetectBreaks([]contracts.Candle{bad}, 1); err == nil {
 		t.Fatal("expected malformed OHLC error")
+	}
+}
+
+
+func TestRecentRangeUsesLatestTwentyCandles(t *testing.T) {
+	candles := make([]contracts.Candle, 25)
+	for i := range candles {
+		candles[i] = structureCandle(95+float64(i), 100+float64(i), 90+float64(i), 95+float64(i), i)
+	}
+	got, err := structure.RecentRange(candles, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Candles != 20 || got.High != 124 || got.Low != 95 || got.WidthATR != 14.5 {
+		t.Fatalf("recent range = %#v, want 20 candles high 124 low 95 width 14.5 ATR", got)
+	}
+	if candles[0].High != 100 || candles[0].Low != 90 {
+		t.Fatal("RecentRange mutated its input candles")
+	}
+}
+
+func TestRecentRangeHandlesShortHistoryAndUnknownATR(t *testing.T) {
+	candles := []contracts.Candle{
+		structureCandle(5, 8, 4, 6, 0),
+		structureCandle(6, 12, 5, 10, 1),
+		structureCandle(10, 11, 3, 4, 2),
+	}
+	got, err := structure.RecentRange(candles, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Candles != 3 || got.High != 12 || got.Low != 3 || !math.IsNaN(got.WidthATR) {
+		t.Fatalf("short recent range = %#v", got)
+	}
+}
+
+func TestRecentRangeRejectsEmptyInvalidAndOverflowingCandles(t *testing.T) {
+	if _, err := structure.RecentRange(nil, 1); err == nil {
+		t.Fatal("empty candle history must be rejected")
+	}
+	invalid := []contracts.Candle{structureCandle(5, 4, 6, 5, 0)}
+	if _, err := structure.RecentRange(invalid, 1); err == nil {
+		t.Fatal("high below low must be rejected")
+	}
+	overflow := []contracts.Candle{{High: math.MaxFloat64, Low: -math.MaxFloat64}}
+	if _, err := structure.RecentRange(overflow, 1); err == nil {
+		t.Fatal("overflowing recent range must be rejected")
 	}
 }
