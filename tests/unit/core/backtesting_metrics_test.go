@@ -184,9 +184,9 @@ func TestReconstructTradesClosesShortPositionAndStableEqualOrderKeys(t *testing.
 
 func TestAccountMarginModesMapToNettingAndHedging(t *testing.T) {
 	cases := []struct {
-		mode     contracts.AccountMarginMode
-		valid    bool
-		netting  bool
+		mode    contracts.AccountMarginMode
+		valid   bool
+		netting bool
 	}{
 		{contracts.AccountMarginModeRetailNetting, true, true},
 		{contracts.AccountMarginModeExchange, true, true},
