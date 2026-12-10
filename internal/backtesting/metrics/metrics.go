@@ -132,7 +132,7 @@ func ReconstructTrades(orders []contracts.Order, from time.Time, ownExitReasons 
 		position := positions[order.Symbol]
 		if position != nil && position.Side != order.Side {
 			units := math.Min(remaining, position.Quantity)
-			average := position.RemainingEntryValue / position.RemainingEntryUnits
+			average := position.EntryValue / position.EntryUnits
 			sign := 1.0
 			if position.Side == contracts.OrderSideSell {
 				sign = -1
