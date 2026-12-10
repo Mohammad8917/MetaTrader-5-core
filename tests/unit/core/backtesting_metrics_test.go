@@ -584,7 +584,6 @@ func TestReconstructDealsRejectsUnpairedOrMalformedCloseByAtomically(t *testing.
 	}
 }
 
-
 func TestReconstructDealsRejectsInOutWithoutVolumeReversal(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
@@ -597,7 +596,6 @@ func TestReconstructDealsRejectsInOutWithoutVolumeReversal(t *testing.T) {
 		t.Fatalf("non-reversing INOUT altered netting state: trades=%#v open=%#v", trades, open)
 	}
 }
-
 
 func TestReconstructDealsIgnoresNonTradingDealTypesAndRejectsSideMismatch(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
