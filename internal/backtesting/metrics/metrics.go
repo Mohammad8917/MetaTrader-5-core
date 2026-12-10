@@ -248,52 +248,74 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 		}
 		if deal.Entry == contracts.DealEntryOutBy {
 			handledCloseBy[dealIndex] = true
-			if mode != contracts.AccountMarginModeRetailHedging {
-				continue
+			pairIndex, pairTrades := applyDealEntryOutBy(mode, positions, sorted, dealIndex, from)
+			if pairIndex >= 0 {
+				handledCloseBy[pairIndex] = true
 			}
-			pairIndex := findCloseByPair(sorted, dealIndex)
-			if pairIndex < 0 {
-				continue
-			}
-			handledCloseBy[pairIndex] = true
-			pairTrades, ok := applyCloseByPair(positions, deal, sorted[pairIndex], from)
-			if ok {
-				closed = append(closed, pairTrades...)
-			}
+			closed = append(closed, pairTrades...)
 			continue
 		}
-		if !validDealInput(deal) {
-			continue
-		}
-		cost := deal.Commission + deal.Fee - deal.Swap
-		if !finite(cost) {
-			continue
-		}
-		position := positions[deal.PositionID]
-		switch deal.Entry {
-		case contracts.DealEntryIn:
-			if !applyDealEntryIn(mode, positions, deal, cost) {
-				continue
-			}
-		case contracts.DealEntryOut:
-			trade, done := applyDealEntryOut(position, deal, cost, from)
-			if done {
-				if trade.Symbol != "" {
-					closed = append(closed, trade)
-				}
-				delete(positions, deal.PositionID)
-			}
-		case contracts.DealEntryInOut:
-			trade, accepted := applyDealEntryInOut(mode, positions, position, deal, from)
-			if !accepted {
-				continue
-			}
-			if trade.Symbol != "" {
-				closed = append(closed, trade)
-			}
+		if trade, ok := applyDealTransition(mode, positions, deal, from); ok {
+			closed = append(closed, trade)
 		}
 	}
 	return closed, positions
+}
+
+
+func applyDealEntryOutBy(
+	mode contracts.AccountMarginMode,
+	positions map[uint64]*OpenPosition,
+	deals []contracts.Deal,
+	index int,
+	from time.Time,
+) (int, []Trade) {
+	if mode != contracts.AccountMarginModeRetailHedging {
+		return -1, nil
+	}
+	pairIndex := findCloseByPair(deals, index)
+	if pairIndex < 0 {
+		return -1, nil
+	}
+	trades, ok := applyCloseByPair(positions, deals[index], deals[pairIndex], from)
+	if !ok {
+		return pairIndex, nil
+	}
+	return pairIndex, trades
+}
+
+func applyDealTransition(
+	mode contracts.AccountMarginMode,
+	positions map[uint64]*OpenPosition,
+	deal contracts.Deal,
+	from time.Time,
+) (Trade, bool) {
+	if !validDealInput(deal) {
+		return Trade{}, false
+	}
+	cost := deal.Commission + deal.Fee - deal.Swap
+	if !finite(cost) {
+		return Trade{}, false
+	}
+	position := positions[deal.PositionID]
+	switch deal.Entry {
+	case contracts.DealEntryIn:
+		if !applyDealEntryIn(mode, positions, deal, cost) {
+			return Trade{}, false
+		}
+	case contracts.DealEntryOut:
+		trade, done := applyDealEntryOut(position, deal, cost, from)
+		if done {
+			delete(positions, deal.PositionID)
+			return trade, trade.Symbol != ""
+		}
+	case contracts.DealEntryInOut:
+		trade, accepted := applyDealEntryInOut(mode, positions, position, deal, from)
+		if accepted {
+			return trade, trade.Symbol != ""
+		}
+	}
+	return Trade{}, false
 }
 
 // applyDealEntryOut applies one reduction deal without changing state when it
