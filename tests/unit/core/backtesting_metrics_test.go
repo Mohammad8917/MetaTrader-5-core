@@ -282,6 +282,40 @@ func TestReconstructDealsSupportsHedgingCloseBy(t *testing.T) {
 		t.Fatalf("close-by pair profit = %v, want 5 without double-counting", totalProfit)
 	}
 }
+
+func TestReconstructDealsCloseByLeavesLargerHedgingPositionOpen(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	longExit := deal(3, 1601, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 110, start.Add(time.Minute))
+	longExit.PositionByID = 1602
+	longExit.Profit = 5
+	shortExit := deal(4, 1602, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 100, start.Add(time.Minute))
+	shortExit.PositionByID = 1601
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		deal(1, 1601, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 100, start),
+		deal(2, 1602, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start),
+		longExit, shortExit,
+	}, time.Time{})
+	if len(trades) != 1 || len(open) != 1 || trades[0].PositionID != 1602 ||
+		open[1601] == nil || open[1601].Quantity != 1 || trades[0].Gross != 0 {
+		t.Fatalf("unequal-volume close-by result trades=%#v open=%#v", trades, open)
+	}
+	finalLong := deal(5, 1601, contracts.OrderSideSell, contracts.DealEntryOut, 1, 115, start.Add(2*time.Minute))
+	finalLong.Profit = 4
+	trades, open = metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		deal(1, 1601, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 100, start),
+		deal(2, 1602, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start),
+		longExit, shortExit, finalLong,
+	}, time.Time{})
+	if len(trades) != 2 || len(open) != 0 {
+		t.Fatalf("larger position did not close independently: trades=%#v open=%#v", trades, open)
+	}
+	for _, trade := range trades {
+		if trade.PositionID == 1601 && trade.Gross != 9 {
+			t.Fatalf("remaining long profit = %v, want 9", trade.Gross)
+		}
+	}
+}
+
 func TestReconstructDealsEnforcesNettingAndAccountsForDealCosts(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	entry := deal(1, 1, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
@@ -385,7 +419,7 @@ func TestReconstructDealsRejectsInvalidCloseByAndNettingConflicts(t *testing.T) 
 	}
 
 	wrongPair := deal(3, 606, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
-	wrongPair.PositionByID = 808
+	wrongPair.PositionByID = 606
 	trades, open = metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{long, short, wrongPair}, time.Time{})
 	if len(trades) != 0 || len(open) != 2 {
 		t.Fatalf("invalid close-by changed hedging positions: trades=%#v open=%#v", trades, open)
