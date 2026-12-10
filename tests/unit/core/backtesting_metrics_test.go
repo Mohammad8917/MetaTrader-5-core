@@ -180,3 +180,25 @@ func TestReconstructTradesClosesShortPositionAndStableEqualOrderKeys(t *testing.
 		t.Fatalf("equal-key stable trade=%#v open=%#v", trades, open)
 	}
 }
+
+
+func TestAccountMarginModesMapToNettingAndHedging(t *testing.T) {
+	cases := []struct {
+		mode     contracts.AccountMarginMode
+		valid    bool
+		netting  bool
+	}{
+		{contracts.AccountMarginModeRetailNetting, true, true},
+		{contracts.AccountMarginModeExchange, true, true},
+		{contracts.AccountMarginModeRetailHedging, true, false},
+		{contracts.AccountMarginMode("UNKNOWN"), false, false},
+	}
+	for _, tc := range cases {
+		if got := tc.mode.IsValid(); got != tc.valid {
+			t.Errorf("%q IsValid() = %v, want %v", tc.mode, got, tc.valid)
+		}
+		if got := tc.mode.IsNetting(); got != tc.netting {
+			t.Errorf("%q IsNetting() = %v, want %v", tc.mode, got, tc.netting)
+		}
+	}
+}
