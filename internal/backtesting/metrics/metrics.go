@@ -370,10 +370,6 @@ func validDealClose(position *OpenPosition, volume, price, profit, cost float64)
 		return false
 	}
 	average := position.RemainingEntryValue / position.RemainingEntryUnits
-	sign := 1.0
-	if position.Side == contracts.OrderSideSell {
-		sign = -1
-	}
 	gross := position.Gross + profit
 	fees := position.Fees + cost
 	exitValue := position.ExitValue + price*volume
@@ -394,10 +390,6 @@ func closeDealPosition(position *OpenPosition, volume, price, profit, cost float
 		return Trade{}, false
 	}
 	average := position.RemainingEntryValue / position.RemainingEntryUnits
-	sign := 1.0
-	if position.Side == contracts.OrderSideSell {
-		sign = -1
-	}
 	gross := position.Gross + profit
 	fees := position.Fees + cost
 	exitValue := position.ExitValue + price*volume
