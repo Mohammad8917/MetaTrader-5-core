@@ -75,7 +75,11 @@ func Detect(points []swings.Swing, atr, price float64, lastIndex, perSide int) (
 		n := len(clusters)
 		if n > 0 && point.Price-clusters[n-1].sum/float64(clusters[n-1].touches) <= levelToleranceATR*atr {
 			current := &clusters[n-1]
-			current.sum += point.Price
+			nextSum := current.sum + point.Price
+			if !finite(nextSum) {
+				return nil, fmt.Errorf("level cluster ending at swing %d overflows its price sum", point.Index)
+			}
+			current.sum = nextSum
 			current.high = point.Price
 			current.touches++
 			if point.Index > current.lastIndex {
@@ -92,6 +96,10 @@ func Detect(points []swings.Swing, atr, price float64, lastIndex, perSide int) (
 	zones := make([]Zone, 0, len(clusters))
 	for _, current := range clusters {
 		mean := current.sum / float64(current.touches)
+		distance := (mean - price) / atr
+		if !finite(mean) || !finite(distance) {
+			return nil, fmt.Errorf("level cluster ending at swing %d has non-finite measurements", current.lastIndex)
+		}
 		kind := KindResistance
 		if mean < price {
 			kind = KindSupport
@@ -99,7 +107,7 @@ func Detect(points []swings.Swing, atr, price float64, lastIndex, perSide int) (
 		zones = append(zones, Zone{
 			Kind: kind, Price: mean, Low: current.low, High: current.high,
 			Touches: current.touches, LastTouch: lastIndex - current.lastIndex,
-			DistanceATR: (mean - price) / atr,
+			DistanceATR: distance,
 		})
 	}
 
