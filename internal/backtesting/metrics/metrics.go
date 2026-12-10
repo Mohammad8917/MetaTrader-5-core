@@ -237,7 +237,11 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 		}
 	})
 	var closed []Trade
-	for _, deal := range sorted {
+	handledCloseBy := make([]bool, len(sorted))
+	for dealIndex, deal := range sorted {
+		if handledCloseBy[dealIndex] {
+			continue
+		}
 		if deal.PositionID == 0 || deal.Symbol == "" ||
 			(deal.Side != contracts.OrderSideBuy && deal.Side != contracts.OrderSideSell) ||
 			!finite(deal.Volume) || !finite(deal.Price) || !finite(deal.Profit) || !finite(deal.Commission) ||
@@ -334,28 +338,60 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				}
 			}
 		case contracts.DealEntryOutBy:
-			// MT5 records one OUT_BY deal for each position in a close-by pair.
-			// Process this leg only; the paired deal carries the other position ID
-			// and may carry zero profit because the broker books the pair result once.
 			if mode != contracts.AccountMarginModeRetailHedging || deal.PositionByID == 0 ||
-				deal.PositionByID == deal.PositionID || position == nil ||
-				position.Symbol != deal.Symbol || position.Side == deal.Side ||
-				deal.Volume > position.Quantity+position.Peak*1e-9 {
+				deal.PositionByID == deal.PositionID {
 				continue
 			}
-			if paired := positions[deal.PositionByID]; paired != nil &&
-				(paired.Symbol != deal.Symbol || paired.Side == position.Side ||
-					deal.Volume > paired.Quantity+paired.Peak*1e-9) {
+			// A close-by execution is represented by two reciprocal OUT_BY deals.
+			// Validate both legs before mutating either position, then apply both.
+			pairIndex := -1
+			for candidateIndex, candidate := range sorted {
+				if candidateIndex == dealIndex || handledCloseBy[candidateIndex] ||
+					candidate.Entry != contracts.DealEntryOutBy ||
+					candidate.PositionID != deal.PositionByID ||
+					candidate.PositionByID != deal.PositionID ||
+					candidate.Symbol != deal.Symbol ||
+					candidate.Volume != deal.Volume ||
+					!candidate.ExecutedAt.Equal(deal.ExecutedAt) ||
+					candidate.Side == deal.Side {
+					continue
+				}
+				pairIndex = candidateIndex
+				break
+			}
+			if pairIndex < 0 {
 				continue
 			}
-			if !validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) {
+			pairedDeal := sorted[pairIndex]
+			pairedPosition := positions[pairedDeal.PositionID]
+			if position == nil || pairedPosition == nil ||
+				position.PositionID == pairedPosition.PositionID ||
+				position.Symbol != deal.Symbol || pairedPosition.Symbol != deal.Symbol ||
+				position.Side == deal.Side || pairedPosition.Side == pairedDeal.Side ||
+				position.Side != pairedDeal.Side || pairedPosition.Side != deal.Side {
 				continue
 			}
-			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, deal.Profit, cost, ReasonCloseBy, deal.ExecutedAt, from); done {
-				if trade.Symbol != "" {
-					closed = append(closed, trade)
+			pairedCost := pairedDeal.Commission + pairedDeal.Fee - pairedDeal.Swap
+			if !finite(pairedCost) ||
+				!validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) ||
+				!validDealClose(pairedPosition, pairedDeal.Volume, pairedDeal.Price, pairedDeal.Profit, pairedCost) {
+				continue
+			}
+			firstTrade, firstDone := closeDealPosition(position, deal.Volume, deal.Price, deal.Profit, cost, ReasonCloseBy, deal.ExecutedAt, from)
+			secondTrade, secondDone := closeDealPosition(pairedPosition, pairedDeal.Volume, pairedDeal.Price, pairedDeal.Profit, pairedCost, ReasonCloseBy, pairedDeal.ExecutedAt, from)
+			handledCloseBy[dealIndex] = true
+			handledCloseBy[pairIndex] = true
+			if firstDone {
+				if firstTrade.Symbol != "" {
+					closed = append(closed, firstTrade)
 				}
 				delete(positions, deal.PositionID)
+			}
+			if secondDone {
+				if secondTrade.Symbol != "" {
+					closed = append(closed, secondTrade)
+				}
+				delete(positions, pairedDeal.PositionID)
 			}
 		}
 	}
