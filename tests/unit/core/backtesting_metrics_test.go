@@ -260,9 +260,11 @@ func TestReconstructDealsSupportsHedgingCloseBy(t *testing.T) {
 	longExit := deal(3, 10, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 110, start.Add(time.Minute))
 	longExit.PositionByID = 20
 	longExit.Profit = 5
+	longExit.Commission = 0.3
 	shortExit := deal(4, 20, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 100, start.Add(time.Minute))
 	shortExit.PositionByID = 10
 	shortExit.Profit = 0
+	shortExit.Commission = 0.7
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
 		deal(1, 10, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
 		deal(2, 20, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start),
@@ -280,6 +282,13 @@ func TestReconstructDealsSupportsHedgingCloseBy(t *testing.T) {
 	}
 	if totalProfit != 5 {
 		t.Fatalf("close-by pair profit = %v, want 5 without double-counting", totalProfit)
+	}
+	var totalFees float64
+	for _, trade := range trades {
+		totalFees += trade.Fees
+	}
+	if totalFees != 1 {
+		t.Fatalf("close-by leg commissions = %v, want 1", totalFees)
 	}
 }
 
@@ -395,12 +404,14 @@ func TestReconstructDealsIgnoresMalformedTransitionsAndKeepsPosition(t *testing.
 	undersizedReversal := deal(5, 505, contracts.OrderSideSell, contracts.DealEntryInOut, 0.5, 101, start.Add(4*time.Minute))
 	invalidCost := deal(6, 505, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(5*time.Minute))
 	invalidCost.Commission = math.NaN()
-	unknownEntry := deal(7, 505, contracts.OrderSideSell, contracts.DealEntry("UNKNOWN"), 1, 101, start.Add(6*time.Minute))
-	validExit := deal(8, 505, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(7*time.Minute))
+	invalidProfit := deal(7, 505, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(6*time.Minute))
+	invalidProfit.Profit = math.NaN()
+	unknownEntry := deal(8, 505, contracts.OrderSideSell, contracts.DealEntry("UNKNOWN"), 1, 101, start.Add(7*time.Minute))
+	validExit := deal(9, 505, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(8*time.Minute))
 	validExit.Profit = 1
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
 		deal(1, 505, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
-		wrongSideEntry, wrongSymbolExit, overClose, undersizedReversal, invalidCost, unknownEntry, validExit,
+		wrongSideEntry, wrongSymbolExit, overClose, undersizedReversal, invalidCost, invalidProfit, unknownEntry, validExit,
 	}, time.Time{})
 	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 1 {
 		t.Fatalf("malformed transitions damaged position: trades=%#v open=%#v", trades, open)
