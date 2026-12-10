@@ -756,3 +756,33 @@ func TestReconstructDealsRejectsOverflowingEntryWithoutMutatingPositionState(t *
 		t.Fatalf("rejected new position was retained: %#v", second)
 	}
 }
+
+
+func TestReconstructDealsFiltersPrePeriodInOutSegmentButKeepsReversedPosition(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	from := start.Add(2 * time.Minute)
+	entry := deal(1, 2701, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 100, start)
+	entry.Commission = 0.4
+	reversal := deal(2, 2701, contracts.OrderSideSell, contracts.DealEntryInOut, 3, 110, start.Add(time.Minute))
+	reversal.Commission = 3
+	reversal.Fee = 1
+	reversal.Swap = 0.6
+	exit := dealWithProfit(3, 2701, contracts.DealEntryOut, 1, 105, start.Add(3*time.Minute), 5)
+	exit.Commission = 0.5
+	exit.Fee = 0.25
+	exit.Swap = 0.1
+
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting,
+		[]contracts.Deal{entry, reversal, exit}, from)
+	if len(trades) != 1 || len(open) != 0 {
+		t.Fatalf("pre-period reversal result trades=%#v open=%#v", trades, open)
+	}
+	got := trades[0]
+	wantFees := 4.0/3.0 + 0.5 + 0.25 - 0.1
+	if got.PositionID != 2701 || got.Side != contracts.OrderSideSell ||
+		got.Quantity != 1 || got.Entry != 110 || got.Gross != 5 ||
+		math.Abs(got.Fees-wantFees) > 1e-12 || got.OpenedAt != start.Add(time.Minute).Unix() ||
+		got.ClosedAt != start.Add(3*time.Minute).Unix() {
+		t.Fatalf("post-reversal segment/filter accounting = %#v, want fees %v", got, wantFees)
+	}
+}
