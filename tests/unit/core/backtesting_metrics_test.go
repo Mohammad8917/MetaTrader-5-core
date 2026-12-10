@@ -766,7 +766,8 @@ func TestReconstructDealsFiltersPrePeriodInOutSegmentButKeepsReversedPosition(t 
 	reversal.Commission = 3
 	reversal.Fee = 1
 	reversal.Swap = 0.6
-	exit := dealWithProfit(3, 2701, contracts.DealEntryOut, 1, 105, start.Add(3*time.Minute), 5)
+	exit := deal(3, 2701, contracts.OrderSideBuy, contracts.DealEntryOut, 1, 105, start.Add(3*time.Minute))
+	exit.Profit = 5
 	exit.Commission = 0.5
 	exit.Fee = 0.25
 	exit.Swap = 0.1
