@@ -318,7 +318,7 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 			}
 		case contracts.DealEntryInOut:
 			if !mode.IsNetting() || position == nil || position.Symbol != deal.Symbol || position.Side == deal.Side ||
-				deal.Volume+position.Peak*1e-9 < position.Quantity {
+				deal.Volume <= position.Quantity+position.Peak*1e-9 {
 				continue
 			}
 			oldQuantity := position.Quantity
