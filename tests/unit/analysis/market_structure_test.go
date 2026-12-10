@@ -132,7 +132,6 @@ func TestDetectBreaksRejectsInvalidStrengthAndOHLC(t *testing.T) {
 	}
 }
 
-
 func TestRecentRangeUsesLatestTwentyCandles(t *testing.T) {
 	candles := make([]contracts.Candle, 25)
 	for i := range candles {
