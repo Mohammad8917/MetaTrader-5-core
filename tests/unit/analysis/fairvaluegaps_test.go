@@ -168,9 +168,9 @@ func TestDetectRejectsInvalidInputs(t *testing.T) {
 
 func TestDetectRejectsOverflowedGapMeasurements(t *testing.T) {
 	candles := []contracts.Candle{
-		{Open: -9.5e307, High: -9e307, Low: -1e308, Close: -9.5e307},
-		{Open: 0, High: 1e307, Low: -1e307, Close: 0},
-		{Open: 9.5e307, High: 1e308, Low: 9e307, Close: 9.5e307},
+		{Time: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Open: -9.5e307, High: -9e307, Low: -1e308, Close: -9.5e307},
+		{Time: time.Date(2026, 12, 1, 0, 1, 0, 0, time.UTC), Open: 0, High: 1e307, Low: -1e307, Close: 0},
+		{Time: time.Date(2026, 12, 1, 0, 2, 0, 0, time.UTC), Open: 9.5e307, High: 1e308, Low: 9e307, Close: 9.5e307},
 	}
 	if _, err := fairvaluegaps.Detect(candles, 1, 0, 2); err == nil {
 		t.Fatal("expected overflowed gap size to be rejected")
