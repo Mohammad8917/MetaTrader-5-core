@@ -376,10 +376,10 @@ func hasActiveSymbolPosition(positions map[uint64]*OpenPosition, symbol string, 
 }
 
 func validDealClose(position *OpenPosition, volume, price, cost float64) bool {
-	if position == nil || position.EntryUnits <= 0 || volume <= 0 || volume > position.Quantity+position.Peak*1e-9 {
+	if position == nil || position.RemainingEntryUnits <= 0 || volume <= 0 || volume > position.Quantity+position.Peak*1e-9 {
 		return false
 	}
-	average := position.EntryValue / position.EntryUnits
+	average := position.RemainingEntryValue / position.RemainingEntryUnits
 	sign := 1.0
 	if position.Side == contracts.OrderSideSell {
 		sign = -1
@@ -403,7 +403,7 @@ func closeDealPosition(position *OpenPosition, volume, price, cost float64, reas
 	if !validDealClose(position, volume, price, cost) {
 		return Trade{}, false
 	}
-	average := position.EntryValue / position.EntryUnits
+	average := position.RemainingEntryValue / position.RemainingEntryUnits
 	sign := 1.0
 	if position.Side == contracts.OrderSideSell {
 		sign = -1
@@ -434,7 +434,7 @@ func closeDealPosition(position *OpenPosition, volume, price, cost float64, reas
 	return Trade{
 		PositionID: position.PositionID, Symbol: position.Symbol, Side: position.Side,
 		Quantity: position.Peak, OpenedAt: position.OpenedAt, ClosedAt: at.Unix(),
-		Entry: position.EntryValue / position.EntryUnits, Exit: exit,
+		Entry: position.RemainingEntryValue / position.RemainingEntryUnits, Exit: exit,
 		Gross: position.Gross, Fees: position.Fees, Net: net,
 		EntryReason: position.EntryReason, ExitReason: reason,
 	}, true
