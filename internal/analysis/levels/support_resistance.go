@@ -158,7 +158,7 @@ func classifyCluster(current cluster, price, atr float64, lastIndex int) (Zone, 
 
 func selectZones(zones []Zone, perSide int) []Zone {
 	sortNearest(zones)
-	chosen := make([]Zone, 0, perSide*2)
+	var chosen []Zone
 	for _, kind := range []Kind{KindSupport, KindResistance} {
 		side := selectSide(zones, kind, perSide)
 		chosen = append(chosen, side...)
