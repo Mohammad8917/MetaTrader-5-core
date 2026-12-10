@@ -76,13 +76,13 @@ const (
 type OrderReason string
 
 const (
-	OrderReasonClient OrderReason = "CLIENT"
-	OrderReasonMobile OrderReason = "MOBILE"
-	OrderReasonWeb    OrderReason = "WEB"
-	OrderReasonExpert OrderReason = "EXPERT"
-	OrderReasonStopLoss OrderReason = "SL"
+	OrderReasonClient    OrderReason = "CLIENT"
+	OrderReasonMobile    OrderReason = "MOBILE"
+	OrderReasonWeb       OrderReason = "WEB"
+	OrderReasonExpert    OrderReason = "EXPERT"
+	OrderReasonStopLoss  OrderReason = "SL"
 	OrderReasonTakeProfit OrderReason = "TP"
-	OrderReasonStopOut OrderReason = "SO"
+	OrderReasonStopOut   OrderReason = "SO"
 )
 
 // OrderStatus is the lifecycle state of an order, not a deal or position state.
@@ -156,24 +156,24 @@ const (
 type DealType string
 
 const (
-	DealTypeBuy                  DealType = "BUY"
-	DealTypeSell                 DealType = "SELL"
-	DealTypeBalance              DealType = "BALANCE"
-	DealTypeCredit               DealType = "CREDIT"
-	DealTypeCharge               DealType = "CHARGE"
-	DealTypeCorrection           DealType = "CORRECTION"
-	DealTypeBonus                DealType = "BONUS"
-	DealTypeCommission           DealType = "COMMISSION"
-	DealTypeCommissionDaily      DealType = "COMMISSION_DAILY"
-	DealTypeCommissionMonthly    DealType = "COMMISSION_MONTHLY"
-	DealTypeCommissionAgentDaily DealType = "COMMISSION_AGENT_DAILY"
+	DealTypeBuy                    DealType = "BUY"
+	DealTypeSell                   DealType = "SELL"
+	DealTypeBalance                DealType = "BALANCE"
+	DealTypeCredit                 DealType = "CREDIT"
+	DealTypeCharge                 DealType = "CHARGE"
+	DealTypeCorrection             DealType = "CORRECTION"
+	DealTypeBonus                  DealType = "BONUS"
+	DealTypeCommission             DealType = "COMMISSION"
+	DealTypeCommissionDaily        DealType = "COMMISSION_DAILY"
+	DealTypeCommissionMonthly      DealType = "COMMISSION_MONTHLY"
+	DealTypeCommissionAgentDaily   DealType = "COMMISSION_AGENT_DAILY"
 	DealTypeCommissionAgentMonthly DealType = "COMMISSION_AGENT_MONTHLY"
-	DealTypeInterest             DealType = "INTEREST"
-	DealTypeBuyCanceled          DealType = "BUY_CANCELED"
-	DealTypeSellCanceled         DealType = "SELL_CANCELED"
-	DealTypeDividend              DealType = "DIVIDEND"
-	DealTypeDividendFranked       DealType = "DIVIDEND_FRANKED"
-	DealTypeTax                   DealType = "TAX"
+	DealTypeInterest               DealType = "INTEREST"
+	DealTypeBuyCanceled            DealType = "BUY_CANCELED"
+	DealTypeSellCanceled           DealType = "SELL_CANCELED"
+	DealTypeDividend               DealType = "DIVIDEND"
+	DealTypeDividendFranked        DealType = "DIVIDEND_FRANKED"
+	DealTypeTax                    DealType = "TAX"
 )
 
 // IsTrading reports whether the deal type changes a market position.
@@ -253,8 +253,8 @@ type Position struct {
 	Profit       float64
 	Magic        uint64
 	Reason       PositionReason
-	Comment    string
-	ExternalID string
-	OpenedAt   time.Time
-	UpdatedAt  time.Time
+	Comment      string
+	ExternalID   string
+	OpenedAt     time.Time
+	UpdatedAt    time.Time
 }
