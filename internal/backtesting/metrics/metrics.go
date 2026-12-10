@@ -215,8 +215,8 @@ func finite(value float64) bool {
 // accounts may hold multiple positions, including opposite sides, per symbol.
 // PositionID is the stable MT5 position identifier. An INOUT reversal closes
 // the old trade segment and starts a new segment under the same identifier.
-// Gross is calculated from price differences; contract-size and account-currency
-// conversion are intentionally outside this generic metrics layer.
+// Gross uses broker-reported DEAL_PROFIT in account currency. Entry and exit
+// prices remain volume-weighted descriptive fields, not a substitute for P&L.
 func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, from time.Time) ([]Trade, map[uint64]*OpenPosition) {
 	positions := make(map[uint64]*OpenPosition)
 	if !mode.IsValid() {
@@ -240,7 +240,7 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 	for _, deal := range sorted {
 		if deal.PositionID == 0 || deal.Symbol == "" ||
 			(deal.Side != contracts.OrderSideBuy && deal.Side != contracts.OrderSideSell) ||
-			!finite(deal.Volume) || !finite(deal.Price) || !finite(deal.Commission) ||
+			!finite(deal.Volume) || !finite(deal.Price) || !finite(deal.Profit) || !finite(deal.Commission) ||
 			!finite(deal.Swap) || !finite(deal.Fee) || deal.Volume <= 0 || deal.Price <= 0 {
 			continue
 		}
@@ -290,10 +290,10 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				position.Side == deal.Side || deal.Volume > position.Quantity+position.Peak*1e-9 {
 				continue
 			}
-			if !validDealClose(position, deal.Volume, deal.Price, cost) {
+			if !validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) {
 				continue
 			}
-			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, cost, dealExitReason(deal.Reason, "deal_out"), deal.ExecutedAt, from); done {
+			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, deal.Profit, cost, dealExitReason(deal.Reason, "deal_out"), deal.ExecutedAt, from); done {
 				if trade.Symbol != "" {
 					closed = append(closed, trade)
 				}
@@ -316,10 +316,10 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				hasActiveSymbolPosition(positions, deal.Symbol, deal.PositionID) {
 				continue
 			}
-			if !validDealClose(position, oldQuantity, deal.Price, oldCost) {
+			if !validDealClose(position, oldQuantity, deal.Price, deal.Profit, oldCost) {
 				continue
 			}
-			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, oldCost, dealExitReason(deal.Reason, "deal_inout"), deal.ExecutedAt, from); done && trade.Symbol != "" {
+			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, deal.Profit, oldCost, dealExitReason(deal.Reason, "deal_inout"), deal.ExecutedAt, from); done && trade.Symbol != "" {
 				closed = append(closed, trade)
 			}
 			delete(positions, deal.PositionID)
@@ -333,33 +333,23 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				}
 			}
 		case contracts.DealEntryOutBy:
+			// MT5 records one OUT_BY deal for each position in a close-by pair.
+			// Process this leg only; the paired deal carries the other position ID
+			// and may carry zero profit because the broker books the pair result once.
 			if mode != contracts.AccountMarginModeRetailHedging || deal.PositionByID == 0 ||
-				deal.PositionByID == deal.PositionID {
+				deal.PositionByID == deal.PositionID || position == nil ||
+				position.Symbol != deal.Symbol || position.Side == deal.Side ||
+				deal.Volume > position.Quantity+position.Peak*1e-9 {
 				continue
 			}
-			other := positions[deal.PositionByID]
-			if position == nil || other == nil || position.Symbol != deal.Symbol ||
-				other.Symbol != deal.Symbol || position.Side == other.Side ||
-				deal.Volume > position.Quantity+position.Peak*1e-9 ||
-				deal.Volume > other.Quantity+other.Peak*1e-9 {
+			if !validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) {
 				continue
 			}
-			halfCost := cost / 2
-			if !validDealClose(position, deal.Volume, deal.Price, halfCost) ||
-				!validDealClose(other, deal.Volume, deal.Price, halfCost) {
-				continue
-			}
-			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, halfCost, "close_by", deal.ExecutedAt, from); done {
+			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, deal.Profit, cost, ReasonCloseBy, deal.ExecutedAt, from); done {
 				if trade.Symbol != "" {
 					closed = append(closed, trade)
 				}
 				delete(positions, deal.PositionID)
-			}
-			if trade, done := closeDealPosition(other, deal.Volume, deal.Price, halfCost, "close_by", deal.ExecutedAt, from); done {
-				if trade.Symbol != "" {
-					closed = append(closed, trade)
-				}
-				delete(positions, deal.PositionByID)
 			}
 		}
 	}
@@ -375,7 +365,7 @@ func hasActiveSymbolPosition(positions map[uint64]*OpenPosition, symbol string, 
 	return false
 }
 
-func validDealClose(position *OpenPosition, volume, price, cost float64) bool {
+func validDealClose(position *OpenPosition, volume, price, profit, cost float64) bool {
 	if position == nil || position.RemainingEntryUnits <= 0 || volume <= 0 || volume > position.Quantity+position.Peak*1e-9 {
 		return false
 	}
@@ -384,7 +374,7 @@ func validDealClose(position *OpenPosition, volume, price, cost float64) bool {
 	if position.Side == contracts.OrderSideSell {
 		sign = -1
 	}
-	gross := position.Gross + sign*(price-average)*volume
+	gross := position.Gross + profit
 	fees := position.Fees + cost
 	exitValue := position.ExitValue + price*volume
 	exitUnits := position.ExitUnits + volume
@@ -399,8 +389,8 @@ func validDealClose(position *OpenPosition, volume, price, cost float64) bool {
 	return finite(average*quantity) && finite(quantity)
 }
 
-func closeDealPosition(position *OpenPosition, volume, price, cost float64, reason string, at, from time.Time) (Trade, bool) {
-	if !validDealClose(position, volume, price, cost) {
+func closeDealPosition(position *OpenPosition, volume, price, profit, cost float64, reason string, at, from time.Time) (Trade, bool) {
+	if !validDealClose(position, volume, price, profit, cost) {
 		return Trade{}, false
 	}
 	average := position.RemainingEntryValue / position.RemainingEntryUnits
@@ -408,7 +398,7 @@ func closeDealPosition(position *OpenPosition, volume, price, cost float64, reas
 	if position.Side == contracts.OrderSideSell {
 		sign = -1
 	}
-	gross := position.Gross + sign*(price-average)*volume
+	gross := position.Gross + profit
 	fees := position.Fees + cost
 	exitValue := position.ExitValue + price*volume
 	exitUnits := position.ExitUnits + volume
