@@ -345,13 +345,10 @@ func applyDealEntryInOut(
 	if !validDealClose(position, oldQuantity, deal.Price, deal.Profit, oldCost) {
 		return Trade{}, false
 	}
-	trade, done := closeDealPosition(
+	trade, _ := closeDealPosition(
 		position, oldQuantity, deal.Price, deal.Profit, oldCost,
 		dealExitReason(deal.Reason, "deal_inout"), deal.ExecutedAt, from,
 	)
-	if !done {
-		return Trade{}, false
-	}
 	delete(positions, deal.PositionID)
 	if remaining > deal.Volume*1e-9 {
 		positions[deal.PositionID] = &OpenPosition{
