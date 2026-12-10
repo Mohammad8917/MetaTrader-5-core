@@ -96,20 +96,20 @@ const (
 // Deal is one broker execution. A single order may produce multiple deals;
 // position identity and entry semantics therefore belong to the deal record.
 type Deal struct {
-	Ticket          uint64
-	OrderTicket     uint64
-	PositionID      uint64
-	PositionByID    uint64
-	Symbol          string
-	Side            OrderSide
-	Entry           DealEntry
-	Volume          float64
-	Price           float64
-	Profit          float64
-	Commission      float64
-	Swap            float64
-	Fee             float64
-	ExecutedAt      time.Time
+	Ticket       uint64
+	OrderTicket  uint64
+	PositionID   uint64
+	PositionByID uint64
+	Symbol       string
+	Side         OrderSide
+	Entry        DealEntry
+	Volume       float64
+	Price        float64
+	Profit       float64
+	Commission   float64
+	Swap         float64
+	Fee          float64
+	ExecutedAt   time.Time
 }
 
 // Position is the current broker position snapshot. Identifier is the stable
