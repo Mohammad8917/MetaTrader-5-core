@@ -20,6 +20,13 @@ type Shape struct {
 	Pattern      string
 }
 
+type candleGeometry struct {
+	span  float64
+	body  float64
+	upper float64
+	lower float64
+}
+
 // Describe measures the current candle and recognizes at most one geometric
 // pattern, using this precedence: doji, bullish pin bar, bearish pin bar, then
 // strong candle. Patterns relative to previous are not included. A non-nil
@@ -38,53 +45,81 @@ func Describe(candle contracts.Candle, previous *contracts.Candle, atr float64) 
 		return Shape{}, fmt.Errorf("ATR must not be infinite")
 	}
 
-	shape := Shape{
-		Direction: "flat", RangeATR: math.NaN(), BodyPct: math.NaN(),
-		UpperWickPct: math.NaN(), LowerWickPct: math.NaN(), CloseInRange: math.NaN(),
-	}
-	switch {
-	case candle.Close > candle.Open:
-		shape.Direction = "up"
-	case candle.Close < candle.Open:
-		shape.Direction = "down"
-	}
-	span := candle.High - candle.Low
-	body := math.Abs(candle.Close - candle.Open)
-	upper := candle.High - math.Max(candle.Open, candle.Close)
-	lower := math.Min(candle.Open, candle.Close) - candle.Low
-	if !finite(span) || !finite(body) || !finite(upper) || !finite(lower) {
-		return Shape{}, fmt.Errorf("candle geometry overflows float64")
+	shape := emptyShape(candle)
+	geometry, err := measureGeometry(candle)
+	if err != nil {
+		return Shape{}, err
 	}
 	if atr > 0 {
-		shape.RangeATR = span / atr
+		shape.RangeATR = geometry.span / atr
 		if !finite(shape.RangeATR) {
 			return Shape{}, fmt.Errorf("candle range divided by ATR is not finite")
 		}
 	}
-	if !(span > 0) {
+	if !(geometry.span > 0) {
 		return shape, nil
 	}
 
-	shape.BodyPct = body / span * 100
-	shape.UpperWickPct = upper / span * 100
-	shape.LowerWickPct = lower / span * 100
-	shape.CloseInRange = (candle.Close - candle.Low) / span
-
-	switch {
-	case body <= 0.1*span:
-		shape.Pattern = "doji"
-	case lower >= 0.6*span && body <= 0.35*span:
-		shape.Pattern = "bullish pin bar (long lower wick)"
-	case upper >= 0.6*span && body <= 0.35*span:
-		shape.Pattern = "bearish pin bar (long upper wick)"
-	case body >= 0.7*span && atr > 0 && span >= 1.2*atr:
-		direction := "bearish"
-		if shape.Direction == "up" {
-			direction = "bullish"
-		}
-		shape.Pattern = "strong " + direction + " candle"
-	}
+	applyNormalizedGeometry(&shape, candle, geometry)
+	shape.Pattern = recognizePattern(shape.Direction, geometry, atr)
 	return shape, nil
+}
+
+func emptyShape(candle contracts.Candle) Shape {
+	direction := "flat"
+	switch {
+	case candle.Close > candle.Open:
+		direction = "up"
+	case candle.Close < candle.Open:
+		direction = "down"
+	}
+	return Shape{
+		Direction: direction, RangeATR: math.NaN(), BodyPct: math.NaN(),
+		UpperWickPct: math.NaN(), LowerWickPct: math.NaN(), CloseInRange: math.NaN(),
+	}
+}
+
+func measureGeometry(candle contracts.Candle) (candleGeometry, error) {
+	geometry := candleGeometry{
+		span:  candle.High - candle.Low,
+		body:  math.Abs(candle.Close - candle.Open),
+		upper: candle.High - math.Max(candle.Open, candle.Close),
+		lower: math.Min(candle.Open, candle.Close) - candle.Low,
+	}
+	if !finite(geometry.span) || !finite(geometry.body) ||
+		!finite(geometry.upper) || !finite(geometry.lower) {
+		return candleGeometry{}, fmt.Errorf("candle geometry overflows float64")
+	}
+	return geometry, nil
+}
+
+func applyNormalizedGeometry(shape *Shape, candle contracts.Candle, geometry candleGeometry) {
+	shape.BodyPct = geometry.body / geometry.span * 100
+	shape.UpperWickPct = geometry.upper / geometry.span * 100
+	shape.LowerWickPct = geometry.lower / geometry.span * 100
+	shape.CloseInRange = (candle.Close - candle.Low) / geometry.span
+}
+
+func recognizePattern(direction string, geometry candleGeometry, atr float64) string {
+	switch {
+	case geometry.body <= 0.1*geometry.span:
+		return "doji"
+	case geometry.lower >= 0.6*geometry.span && geometry.body <= 0.35*geometry.span:
+		return "bullish pin bar (long lower wick)"
+	case geometry.upper >= 0.6*geometry.span && geometry.body <= 0.35*geometry.span:
+		return "bearish pin bar (long upper wick)"
+	case geometry.body >= 0.7*geometry.span && atr > 0 && geometry.span >= 1.2*atr:
+		return strongCandlePattern(direction)
+	default:
+		return ""
+	}
+}
+
+func strongCandlePattern(direction string) string {
+	if direction == "up" {
+		return "strong bullish candle"
+	}
+	return "strong bearish candle"
 }
 
 func validateCandle(candle contracts.Candle) error {
