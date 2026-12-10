@@ -689,8 +689,8 @@ func TestReconstructDealsRejectsAmbiguousCloseByCandidates(t *testing.T) {
 	first.PositionByID, first.OrderTicket = 2202, 2300
 	secondA := deal(4, 2202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
 	secondA.PositionByID, secondA.OrderTicket = 2201, 2300
-	secondB := secondA
-	secondB.Ticket = 5
+	secondB := deal(5, 2202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(2*time.Minute))
+	secondB.PositionByID, secondB.OrderTicket = 2201, 2300
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
 		[]contracts.Deal{long, short, first, secondA, secondB}, time.Time{})
 	if len(trades) != 0 || len(open) != 2 {
