@@ -34,8 +34,8 @@ func TestDescribeCandleMatchesSourceEngulfingAndStrongFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Pattern != "strong bullish candle, bullish engulfing" {
-		t.Fatalf("engulfing pattern = %q", got.Pattern)
+	if got.Pattern != "strong bullish candle" {
+		t.Fatalf("geometric pattern = %q", got.Pattern)
 	}
 	if math.Abs(got.CloseInRange-6.0/6.5) > 1e-9 {
 		t.Fatalf("close-in-range = %v", got.CloseInRange)
@@ -49,8 +49,8 @@ func TestDescribeCandleFindsDojiAndInsideBar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Pattern != "doji, inside bar" {
-		t.Fatalf("inside candle pattern = %q", got.Pattern)
+	if got.Pattern != "doji" {
+		t.Fatalf("geometric pattern = %q", got.Pattern)
 	}
 }
 
@@ -61,9 +61,8 @@ func TestDescribeCandleFindsOutsideAndBearishPatterns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Direction != "down" || got.Pattern != "strong bearish candle, bearish engulfing" &&
-		got.Pattern != "bearish engulfing, outside bar" {
-		t.Fatalf("outside bearish candle = %#v", got)
+	if got.Direction != "down" || got.Pattern != "strong bearish candle" {
+		t.Fatalf("outside bearish candle geometry = %#v", got)
 	}
 
 	bearishPin := patternCandle(105, 110, 102, 104)
@@ -126,15 +125,15 @@ func TestDescribeCandleRejectsOverflowedGeometryAndATRRatio(t *testing.T) {
 	}
 }
 
-func TestDescribeCandleFindsOutsideBarWithoutEngulfing(t *testing.T) {
+func TestDescribeCandleDoesNotEmitOutsideBarPattern(t *testing.T) {
 	previous := patternCandle(100, 102, 98, 101)
 	current := patternCandle(99, 105, 95, 102)
 	got, err := candles.Describe(current, &previous, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Pattern != "outside bar" {
-		t.Fatalf("outside bar pattern = %q", got.Pattern)
+	if got.Pattern != "" {
+		t.Fatalf("relational pattern must not be emitted: %q", got.Pattern)
 	}
 }
 
