@@ -357,9 +357,11 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 }
 
 func validDealInput(deal contracts.Deal) bool {
-	return deal.PositionID != 0 && deal.Symbol != "" && deal.Type.IsTrading() &&
-		((deal.Type == contracts.DealTypeBuy && deal.Side == contracts.OrderSideBuy) ||
-			(deal.Type == contracts.DealTypeSell && deal.Side == contracts.OrderSideSell)) &&
+	return deal.PositionID != 0 && deal.Symbol != "" &&
+		(deal.Type == "" ||
+			(deal.Type.IsTrading() &&
+				((deal.Type == contracts.DealTypeBuy && deal.Side == contracts.OrderSideBuy) ||
+					(deal.Type == contracts.DealTypeSell && deal.Side == contracts.OrderSideSell)))) &&
 		finite(deal.Volume) && finite(deal.Price) && finite(deal.Profit) &&
 		finite(deal.Commission) && finite(deal.Swap) && finite(deal.Fee) &&
 		deal.Volume > 0 && deal.Price > 0
