@@ -109,7 +109,9 @@ func ReconstructTrades(orders []contracts.Order, from time.Time, ownExitReasons 
 	positions := make(map[string]*OpenPosition)
 	var closed []Trade
 	for _, order := range sorted {
-		if order.Status != contracts.OrderStatusFilled || order.Symbol == "" ||
+		if order.Status != contracts.OrderStatusFilled ||
+			(order.Side != contracts.OrderSideBuy && order.Side != contracts.OrderSideSell) ||
+			order.Symbol == "" ||
 			!finite(order.Quantity) || !finite(order.Price) || !finite(order.Fee) ||
 			order.Quantity <= 0 || order.Price <= 0 {
 			continue
