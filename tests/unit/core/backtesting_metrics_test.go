@@ -238,19 +238,25 @@ func TestReconstructDealsSupportsIndependentHedgingPositions(t *testing.T) {
 
 func TestReconstructDealsSplitsNettingReversalWithStablePositionID(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	reversal := deal(2, 77, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 110, start.Add(time.Minute))
+	reversal.Profit = 10
+	reversal.Commission = 2
+	reversal.Fee = 1
+	reversal.Swap = 0.5
+	finalExit := deal(3, 77, contracts.OrderSideBuy, contracts.DealEntryOut, 1, 100, start.Add(2*time.Minute))
+	finalExit.Profit = 10
 	deals := []contracts.Deal{
 		deal(1, 77, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
-		func() contracts.Deal { d := deal(2, 77, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 110, start.Add(time.Minute)); d.Profit = 10; return d }(),
-		func() contracts.Deal { d := deal(3, 77, contracts.OrderSideBuy, contracts.DealEntryOut, 1, 100, start.Add(2*time.Minute)); d.Profit = 10; return d }(),
+		reversal, finalExit,
 	}
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, deals, time.Time{})
 	if len(trades) != 2 || len(open) != 0 {
 		t.Fatalf("trades=%#v open=%#v", trades, open)
 	}
-	if trades[0].PositionID != 77 || trades[0].Side != contracts.OrderSideBuy || trades[0].Gross != 10 {
+	if trades[0].PositionID != 77 || trades[0].Side != contracts.OrderSideBuy || trades[0].Gross != 10 || trades[0].Fees != 1 {
 		t.Fatalf("pre-reversal segment = %#v", trades[0])
 	}
-	if trades[1].PositionID != 77 || trades[1].Side != contracts.OrderSideSell || trades[1].Gross != 10 {
+	if trades[1].PositionID != 77 || trades[1].Side != contracts.OrderSideSell || trades[1].Gross != 10 || trades[1].Fees != 1.5 {
 		t.Fatalf("post-reversal segment = %#v", trades[1])
 	}
 }
