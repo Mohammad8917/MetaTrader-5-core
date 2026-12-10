@@ -583,3 +583,17 @@ func TestReconstructDealsRejectsUnpairedOrMalformedCloseByAtomically(t *testing.
 		t.Fatalf("malformed close-by leg mutated paired position: trades=%#v open=%#v", trades, open)
 	}
 }
+
+
+func TestReconstructDealsRejectsInOutWithoutVolumeReversal(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
+		deal(1, 1801, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		deal(2, 1801, contracts.OrderSideSell, contracts.DealEntryInOut, 1, 110, start.Add(time.Minute)),
+		deal(3, 1801, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 120, start.Add(2*time.Minute)),
+		dealWithProfit(4, 1801, contracts.OrderSideSell, contracts.DealEntryOut, 2, 115, start.Add(3*time.Minute), 10),
+	}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 || trades[0].Quantity != 2 || trades[0].Entry != 110 {
+		t.Fatalf("non-reversing INOUT altered netting state: trades=%#v open=%#v", trades, open)
+	}
+}
