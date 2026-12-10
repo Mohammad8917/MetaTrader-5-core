@@ -786,3 +786,28 @@ func TestReconstructDealsFiltersPrePeriodInOutSegmentButKeepsReversedPosition(t 
 		t.Fatalf("post-reversal segment/filter accounting = %#v, want fees %v", got, wantFees)
 	}
 }
+
+func TestReconstructTradesAllocatesReversalFeesBetweenClosedAndOpenSegments(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	orders := []contracts.Order{
+		fill(1, contracts.OrderSideBuy, contracts.OrderTypeMarket, 2, 100, 2, start),
+		fill(2, contracts.OrderSideSell, contracts.OrderTypeMarket, 3, 110, 6, start.Add(time.Minute)),
+	}
+
+	trades, open := metrics.ReconstructTrades(orders, time.Time{}, nil)
+	if len(trades) != 1 || len(open) != 1 {
+		t.Fatalf("reversal result trades=%#v open=%#v", trades, open)
+	}
+	closed := trades[0]
+	if closed.Side != contracts.OrderSideBuy || closed.Quantity != 2 ||
+		closed.Gross != 20 || closed.Fees != 6 || closed.Net != 14 {
+		t.Fatalf("closed reversal segment = %#v", closed)
+	}
+	reversed := open["EURUSD"]
+	if reversed == nil || reversed.Side != contracts.OrderSideSell ||
+		reversed.Quantity != 1 || reversed.Peak != 1 ||
+		reversed.EntryValue != 110 || reversed.EntryUnits != 1 ||
+		reversed.Fees != 2 || reversed.EntryReason != metrics.ReasonMarket {
+		t.Fatalf("remaining reversal segment = %#v", reversed)
+	}
+}
