@@ -262,7 +262,6 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 	return closed, positions
 }
 
-
 func applyDealEntryOutBy(
 	mode contracts.AccountMarginMode,
 	positions map[uint64]*OpenPosition,
