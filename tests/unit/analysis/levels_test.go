@@ -150,3 +150,14 @@ func TestDetectDoesNotMutateInputSwings(t *testing.T) {
 		}
 	}
 }
+
+
+func TestDetectRejectsOverflowedClusterPriceSum(t *testing.T) {
+	points := []swings.Swing{
+		{Index: 1, Price: 9e307},
+		{Index: 2, Price: 9.5e307},
+	}
+	if _, err := levels.Detect(points, 1e308, 1e307, 3, 2); err == nil {
+		t.Fatal("expected overflowed cluster sum to be rejected")
+	}
+}
