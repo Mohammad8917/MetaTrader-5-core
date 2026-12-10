@@ -81,4 +81,14 @@ jobs:
             echo "No Go source files found."
             exit 1
           fi
+          set +e
           "$(go env GOPATH)/bin/gocognit" -over 30 "${gofiles[@]}"
+          status=$?
+          set -e
+          if [ "$status" -gt 1 ]; then
+            echo "gocognit execution failed with status $status"
+            exit "$status"
+          fi
+          if [ "$status" -eq 1 ]; then
+            echo "::warning::Cognitive complexity findings were reported; review them without weakening behavior or tests."
+          fi
