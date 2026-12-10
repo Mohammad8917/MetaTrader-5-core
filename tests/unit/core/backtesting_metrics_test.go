@@ -619,7 +619,6 @@ func TestReconstructDealsIgnoresNonTradingDealTypesAndRejectsSideMismatch(t *tes
 	}
 }
 
-
 func TestReconstructDealsPairsRepeatedCloseByExecutionsByOrderTicket(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	longFirst := deal(3, 1901, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 110, start.Add(time.Minute))
