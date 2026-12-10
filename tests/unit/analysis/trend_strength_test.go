@@ -117,3 +117,13 @@ func TestDMIComputesLargeFiniteDirectionalRatiosWithoutIntermediateOverflow(t *t
 		t.Fatalf("+DI = %v, want %v", plus[1], want)
 	}
 }
+
+
+func TestDMIPropagatesTrueRangeOverflow(t *testing.T) {
+	high := []float64{math.MaxFloat64, math.MaxFloat64}
+	low := []float64{-math.MaxFloat64, -math.MaxFloat64}
+	close := []float64{0, 0}
+	if _, _, _, err := trend.DMI(high, low, close, 1, 1); err == nil {
+		t.Fatal("expected true-range overflow to be rejected")
+	}
+}

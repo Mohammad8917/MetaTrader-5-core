@@ -202,3 +202,11 @@ func TestRoundLevelsRemainsFiniteAtLargePrices(t *testing.T) {
 		}
 	}
 }
+
+
+func TestDetectRejectsOverflowedATRDistance(t *testing.T) {
+	points := []swings.Swing{{Index: 1, Price: 100}}
+	if _, err := levels.Detect(points, math.SmallestNonzeroFloat64, 101, 2, 1); err == nil {
+		t.Fatal("expected non-finite ATR distance to be rejected")
+	}
+}

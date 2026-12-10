@@ -652,3 +652,94 @@ func TestReconstructDealsPairsRepeatedCloseByExecutionsByOrderTicket(t *testing.
 		t.Fatalf("repeated close-by total profit = %v, want 5", totalProfit)
 	}
 }
+
+
+func TestDealTypeIsTradingOnlyForBuyAndSell(t *testing.T) {
+	cases := []struct {
+		dealType contracts.DealType
+		want     bool
+	}{
+		{contracts.DealTypeBuy, true},
+		{contracts.DealTypeSell, true},
+		{contracts.DealTypeBalance, false},
+		{contracts.DealTypeCommission, false},
+		{contracts.DealType("UNKNOWN"), false},
+	}
+	for _, tc := range cases {
+		if got := tc.dealType.IsTrading(); got != tc.want {
+			t.Errorf("DealType(%q).IsTrading() = %v, want %v", tc.dealType, got, tc.want)
+		}
+	}
+}
+
+func TestReconstructDealsRejectsOverflowedInOutRemainderValue(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	entry := deal(1, 2101, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	reversal := deal(2, 2101, contracts.OrderSideSell, contracts.DealEntryInOut, 3, math.MaxFloat64, start.Add(time.Minute))
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry, reversal}, time.Time{})
+	if len(trades) != 0 || len(open) != 1 || open[2101] == nil || open[2101].Quantity != 1 {
+		t.Fatalf("overflowed reversal must be ignored without mutating position: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsRejectsAmbiguousCloseByCandidates(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	long := deal(1, 2201, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	short := deal(2, 2202, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
+	first := deal(3, 2201, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	first.PositionByID, first.OrderTicket = 2202, 2300
+	secondA := deal(4, 2202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	secondA.PositionByID, secondA.OrderTicket = 2201, 2300
+	secondB := secondA
+	secondB.Ticket = 5
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
+		[]contracts.Deal{long, short, first, secondA, secondB}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 {
+		t.Fatalf("ambiguous close-by pair should remain unprocessed: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsRejectsCloseByWithoutBothOpenPositions(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	entry := deal(1, 2301, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	first := deal(2, 2301, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	first.PositionByID, first.OrderTicket = 2302, 2400
+	second := deal(3, 2302, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	second.PositionByID, second.OrderTicket = 2301, 2400
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
+		[]contracts.Deal{entry, first, second}, time.Time{})
+	if len(trades) != 0 || len(open) != 1 || open[2301] == nil {
+		t.Fatalf("close-by without second position should be rejected: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsRejectsCloseByCostOverflow(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	firstEntry := deal(1, 2401, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	secondEntry := deal(2, 2402, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
+	first := deal(3, 2401, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	first.PositionByID, first.OrderTicket = 2402, 2500
+	first.Commission, first.Fee = math.MaxFloat64, math.MaxFloat64
+	second := deal(4, 2402, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	second.PositionByID, second.OrderTicket = 2401, 2500
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
+		[]contracts.Deal{firstEntry, secondEntry, first, second}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 {
+		t.Fatalf("overflowed close-by costs should be rejected: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsRejectsCloseByExceedingOpenPositionVolume(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	firstEntry := deal(1, 2501, contracts.OrderSideBuy, contracts.DealEntryIn, 0.5, 100, start)
+	secondEntry := deal(2, 2502, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
+	first := deal(3, 2501, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	first.PositionByID, first.OrderTicket = 2502, 2600
+	second := deal(4, 2502, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	second.PositionByID, second.OrderTicket = 2501, 2600
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
+		[]contracts.Deal{firstEntry, secondEntry, first, second}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 {
+		t.Fatalf("oversized close-by volume should be rejected: trades=%#v open=%#v", trades, open)
+	}
+}

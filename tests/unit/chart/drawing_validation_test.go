@@ -228,3 +228,25 @@ func TestValidateDrawingsRejectsNonFiniteContextCloses(t *testing.T) {
 		}
 	}
 }
+
+
+func TestValidateDrawingsFallsBackToLastCandleAndUnknownZoneClose(t *testing.T) {
+	ctx := drawingContext()
+	ctx.Latest = time.Time{}
+	kept, dropped, err := validation.ValidateDrawings([]drawings.Drawing{levelDrawing("last-candle-time")}, ctx)
+	if err != nil || len(kept) != 1 || len(dropped) != 0 {
+		t.Fatalf("last-candle fallback kept=%#v dropped=%v err=%v", kept, dropped, err)
+	}
+
+	ctx = drawingContext()
+	ctx.Candles = nil
+	zone := drawings.Drawing{
+		ID: "unknown-close", Kind: drawings.KindSupply, Label: "supply",
+		Timeframe: "M15", From: "2026-12-01T10:00:00Z",
+		Low: floatPointer(102), High: floatPointer(105), State: statePointer(drawings.ZoneFresh),
+	}
+	kept, dropped, err = validation.ValidateDrawings([]drawings.Drawing{zone}, ctx)
+	if err != nil || len(kept) != 1 || len(dropped) != 0 {
+		t.Fatalf("unknown close should preserve unbroken-state uncertainty: kept=%#v dropped=%v err=%v", kept, dropped, err)
+	}
+}
