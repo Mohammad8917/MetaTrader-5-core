@@ -37,72 +37,24 @@ type DrawingContext struct {
 // dropped. It enforces context timeframes, timestamps, price fields, zone
 // lifecycle consistency, uniqueness and the source limit of twenty drawings.
 func ValidateDrawings(input []drawings.Drawing, context DrawingContext) (kept []drawings.Drawing, dropped []string, err error) {
-	currentFrame := strings.ToLower(strings.TrimSpace(context.Timeframe))
-	timeframes := map[string]bool{currentFrame: true}
-	if currentFrame == "" {
-		return nil, nil, fmt.Errorf("current timeframe is required")
-	}
-	latest := context.Latest.UTC()
-	if latest.IsZero() && len(context.Candles) > 0 {
-		latest = context.Candles[len(context.Candles)-1].Time.UTC()
-	}
-	if context.CandleInProgress != nil && context.CandleInProgress.After(latest) {
-		latest = context.CandleInProgress.UTC()
-	}
-	if latest.IsZero() {
-		return nil, nil, fmt.Errorf("latest candle time is required")
-	}
-
-	closes := make(map[string]float64)
-	if n := len(context.Candles); n > 0 {
-		lastClose := context.Candles[n-1].Close
-		if !finite(lastClose) {
-			return nil, nil, fmt.Errorf("last close for timeframe %s must be finite", currentFrame)
-		}
-		closes[currentFrame] = lastClose
-	}
-	for _, frame := range context.HigherTimeframes {
-		name := strings.ToLower(strings.TrimSpace(frame.Timeframe))
-		if name == "" {
-			return nil, nil, fmt.Errorf("higher timeframe name is empty")
-		}
-		timeframes[name] = true
-		if n := len(frame.Candles); n > 0 {
-			lastClose := frame.Candles[n-1].Close
-			if !finite(lastClose) {
-				return nil, nil, fmt.Errorf("last close for timeframe %s must be finite", name)
-			}
-			closes[name] = lastClose
-		}
+	timeframes, closes, latest, err := prepareDrawingContext(context)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	ids := make(map[string]bool, len(input))
 	zones := make(map[string]string)
 	for i, drawing := range input {
 		cleaned, why := cleanDrawing(drawing, timeframes, latest)
-		if why == "" && (cleaned.Kind == drawings.KindSupply || cleaned.Kind == drawings.KindDemand) {
+		if why == "" && isZoneKind(cleaned.Kind) {
 			why = cleanZone(&cleaned, closes)
 		}
-		place := ""
-		if cleaned.Low != nil && cleaned.High != nil &&
-			(cleaned.Kind == drawings.KindSupply || cleaned.Kind == drawings.KindDemand) {
-			place = fmt.Sprintf("%s|%s|%g|%g", cleaned.Kind, cleaned.Timeframe, *cleaned.Low, *cleaned.High)
-		}
-		switch {
-		case why != "":
-		case ids[cleaned.ID]:
-			why = "its id is the one of another drawing"
-		case place != "" && zones[place] != "":
-			why = "the same zone as " + zones[place]
-		case len(kept) == maxDrawings:
-			why = fmt.Sprintf("over the %d drawings drawn", maxDrawings)
+		place := drawingZoneKey(cleaned)
+		if why == "" {
+			why = drawingConflict(cleaned, place, ids, zones, len(kept))
 		}
 		if why != "" {
-			name := cleaned.ID
-			if name == "" {
-				name = fmt.Sprintf("#%d", i+1)
-			}
-			dropped = append(dropped, name+": "+why)
+			dropped = append(dropped, droppedDrawingName(cleaned, i)+": "+why)
 			continue
 		}
 		ids[cleaned.ID] = true
@@ -114,7 +66,103 @@ func ValidateDrawings(input []drawings.Drawing, context DrawingContext) (kept []
 	return kept, dropped, nil
 }
 
+func prepareDrawingContext(context DrawingContext) (map[string]bool, map[string]float64, time.Time, error) {
+	currentFrame := strings.ToLower(strings.TrimSpace(context.Timeframe))
+	if currentFrame == "" {
+		return nil, nil, time.Time{}, fmt.Errorf("current timeframe is required")
+	}
+	timeframes := map[string]bool{currentFrame: true}
+	latest := context.Latest.UTC()
+	if latest.IsZero() && len(context.Candles) > 0 {
+		latest = context.Candles[len(context.Candles)-1].Time.UTC()
+	}
+	if context.CandleInProgress != nil && context.CandleInProgress.After(latest) {
+		latest = context.CandleInProgress.UTC()
+	}
+	if latest.IsZero() {
+		return nil, nil, time.Time{}, fmt.Errorf("latest candle time is required")
+	}
+
+	closes := make(map[string]float64)
+	if n := len(context.Candles); n > 0 {
+		lastClose := context.Candles[n-1].Close
+		if !finite(lastClose) {
+			return nil, nil, time.Time{}, fmt.Errorf("last close for timeframe %s must be finite", currentFrame)
+		}
+		closes[currentFrame] = lastClose
+	}
+	if err := addHigherTimeframes(timeframes, closes, context.HigherTimeframes); err != nil {
+		return nil, nil, time.Time{}, err
+	}
+	return timeframes, closes, latest, nil
+}
+
+func addHigherTimeframes(timeframes map[string]bool, closes map[string]float64, higher []TimeframeContext) error {
+	for _, frame := range higher {
+		name := strings.ToLower(strings.TrimSpace(frame.Timeframe))
+		if name == "" {
+			return fmt.Errorf("higher timeframe name is empty")
+		}
+		timeframes[name] = true
+		if n := len(frame.Candles); n > 0 {
+			lastClose := frame.Candles[n-1].Close
+			if !finite(lastClose) {
+				return fmt.Errorf("last close for timeframe %s must be finite", name)
+			}
+			closes[name] = lastClose
+		}
+	}
+	return nil
+}
+
+func drawingConflict(d drawings.Drawing, place string, ids map[string]bool, zones map[string]string, kept int) string {
+	switch {
+	case ids[d.ID]:
+		return "its id is the one of another drawing"
+	case place != "" && zones[place] != "":
+		return "the same zone as " + zones[place]
+	case kept == maxDrawings:
+		return fmt.Sprintf("over the %d drawings drawn", maxDrawings)
+	default:
+		return ""
+	}
+}
+
+func drawingZoneKey(d drawings.Drawing) string {
+	if d.Low == nil || d.High == nil || !isZoneKind(d.Kind) {
+		return ""
+	}
+	return fmt.Sprintf("%s|%s|%g|%g", d.Kind, d.Timeframe, *d.Low, *d.High)
+}
+
+func droppedDrawingName(d drawings.Drawing, index int) string {
+	if d.ID != "" {
+		return d.ID
+	}
+	return fmt.Sprintf("#%d", index+1)
+}
+
+func isZoneKind(kind drawings.Kind) bool {
+	return kind == drawings.KindSupply || kind == drawings.KindDemand
+}
+
 func cleanDrawing(d drawings.Drawing, timeframes map[string]bool, latest time.Time) (drawings.Drawing, string) {
+	d = normalizeDrawing(d)
+	if why := validateDrawingIdentity(d, timeframes); why != "" {
+		return d, why
+	}
+	from, to, why := normalizeDrawingTimes(d.From, d.To, latest)
+	if why != "" {
+		return d, why
+	}
+	d.From, d.To = from, to
+	if why := validateDrawingGeometry(&d); why != "" {
+		return d, why
+	}
+	return d, ""
+}
+
+func normalizeDrawing(d drawings.Drawing) drawings.Drawing {
 	d.ID = strings.TrimSpace(d.ID)
 	d.Label = strings.TrimSpace(d.Label)
 	d.Kind = drawings.Kind(strings.ToLower(strings.TrimSpace(string(d.Kind))))
@@ -126,67 +174,79 @@ func cleanDrawing(d drawings.Drawing, timeframes map[string]bool, latest time.Ti
 	if d.Bias != drawings.BiasBullish && d.Bias != drawings.BiasBearish {
 		d.Bias = drawings.BiasNeutral
 	}
+	return d
+}
+
+func validateDrawingIdentity(d drawings.Drawing, timeframes map[string]bool) string {
 	switch {
 	case d.ID == "":
-		return d, "no id"
+		return "no id"
 	case utf8.RuneCountInString(d.ID) > maxDrawingID:
-		return d, fmt.Sprintf("an id over %d characters", maxDrawingID)
+		return fmt.Sprintf("an id over %d characters", maxDrawingID)
 	case d.Label == "":
-		return d, "no label"
+		return "no label"
 	case !timeframes[d.Timeframe]:
-		return d, fmt.Sprintf("the timeframe %q, not one of the context", d.Timeframe)
+		return fmt.Sprintf("the timeframe %q, not one of the context", d.Timeframe)
+	default:
+		return ""
 	}
+}
 
-	from, err := time.Parse(time.RFC3339, strings.TrimSpace(d.From))
+func normalizeDrawingTimes(fromValue string, toValue *string, latest time.Time) (string, *string, string) {
+	from, err := time.Parse(time.RFC3339, strings.TrimSpace(fromValue))
 	if err != nil {
-		return d, fmt.Sprintf("the start %q isn't a time of RFC 3339", d.From)
+		return fromValue, toValue, fmt.Sprintf("the start %q isn't a time of RFC 3339", fromValue)
 	}
-	if from = from.UTC(); from.After(latest) {
-		return d, fmt.Sprintf("the start %s is after the last candle, %s",
+	from = from.UTC()
+	if from.After(latest) {
+		return fromValue, toValue, fmt.Sprintf("the start %s is after the last candle, %s",
 			from.Format(time.RFC3339), latest.Format(time.RFC3339))
 	}
-	d.From = from.Format(time.RFC3339)
-	if d.To != nil {
-		to, parseErr := time.Parse(time.RFC3339, strings.TrimSpace(*d.To))
-		switch {
-		case parseErr != nil:
-			return d, fmt.Sprintf("the end %q isn't a time of RFC 3339", *d.To)
-		case to.Before(from):
-			return d, "the end is before the start"
-		case to.After(latest):
-			return d, "the end is after the last candle: null while the structure holds"
-		}
-		end := to.UTC().Format(time.RFC3339)
-		d.To = &end
+	normalizedFrom := from.Format(time.RFC3339)
+	if toValue == nil {
+		return normalizedFrom, nil, ""
 	}
+	to, parseErr := time.Parse(time.RFC3339, strings.TrimSpace(*toValue))
+	switch {
+	case parseErr != nil:
+		return normalizedFrom, toValue, fmt.Sprintf("the end %q isn't a time of RFC 3339", *toValue)
+	case to.Before(from):
+		return normalizedFrom, toValue, "the end is before the start"
+	case to.After(latest):
+		return normalizedFrom, toValue, "the end is after the last candle: null while the structure holds"
+	}
+	end := to.UTC().Format(time.RFC3339)
+	return normalizedFrom, &end, ""
+}
 
+func validateDrawingGeometry(d *drawings.Drawing) string {
 	price := func(value *float64) bool {
 		return value != nil && finite(*value) && *value > 0
 	}
-	if d.Kind != drawings.KindSupply && d.Kind != drawings.KindDemand {
+	if !isZoneKind(d.Kind) {
 		d.State = nil
 	}
 	switch d.Kind {
 	case drawings.KindZone, drawings.KindSupply, drawings.KindDemand:
 		if !price(d.Low) || !price(d.High) {
-			return d, "a zone needs its low and its high, positive"
+			return "a zone needs its low and its high, positive"
 		}
 		if *d.Low > *d.High {
 			d.Low, d.High = d.High, d.Low
 		}
 		if *d.Low == *d.High {
-			return d, "a zone of no height: its low is its high"
+			return "a zone of no height: its low is its high"
 		}
 		d.Price = nil
 	case drawings.KindLevel, drawings.KindMarker:
 		if !price(d.Price) {
-			return d, fmt.Sprintf("a %s needs its price, positive", d.Kind)
+			return fmt.Sprintf("a %s needs its price, positive", d.Kind)
 		}
 		d.Low, d.High = nil, nil
 	default:
-		return d, fmt.Sprintf("the kind %q: zone, supply, demand, level or marker", d.Kind)
+		return fmt.Sprintf("the kind %q: zone, supply, demand, level or marker", d.Kind)
 	}
-	return d, ""
+	return ""
 }
 
 func cleanZone(d *drawings.Drawing, closes map[string]float64) string {
