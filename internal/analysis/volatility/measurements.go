@@ -10,7 +10,7 @@ import (
 // are skipped; NaNs after seeding leave the previous value unchanged.
 func WilderMovingAverage(values []float64, length int) ([]float64, error) {
 	if length < 1 {
-		return nil, fmt.Errorf("Wilder length must be positive: %d", length)
+		return nil, fmt.Errorf("wilder length must be positive: %d", length)
 	}
 	out := missingValues(len(values))
 	value := math.NaN()
