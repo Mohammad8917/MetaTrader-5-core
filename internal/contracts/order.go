@@ -35,6 +35,15 @@ type OrderType string
 
 const (
 	OrderTypeMarket          OrderType = "MARKET"
+	OrderTypeBuy             OrderType = "BUY"
+	OrderTypeSell            OrderType = "SELL"
+	OrderTypeBuyLimit        OrderType = "BUY_LIMIT"
+	OrderTypeSellLimit       OrderType = "SELL_LIMIT"
+	OrderTypeBuyStop         OrderType = "BUY_STOP"
+	OrderTypeSellStop        OrderType = "SELL_STOP"
+	OrderTypeBuyStopLimit    OrderType = "BUY_STOP_LIMIT"
+	OrderTypeSellStopLimit   OrderType = "SELL_STOP_LIMIT"
+	OrderTypeCloseBy         OrderType = "CLOSE_BY"
 	OrderTypeLimit           OrderType = "LIMIT"
 	OrderTypeLimitMaker      OrderType = "LIMIT_MAKER"
 	OrderTypeStopLoss        OrderType = "STOP_LOSS"
@@ -53,6 +62,7 @@ const (
 	OrderStatusRequestModify   OrderStatus = "REQUEST_MODIFY"
 	OrderStatusRequestCancel   OrderStatus = "REQUEST_CANCEL"
 	OrderStatusPlaced          OrderStatus = "PLACED"
+	OrderStatusPartial         OrderStatus = "PARTIAL"
 	OrderStatusPartiallyFilled OrderStatus = "PARTIALLY_FILLED"
 	OrderStatusPendingCancel   OrderStatus = "PENDING_CANCEL"
 	OrderStatusFilled          OrderStatus = "FILLED"
@@ -79,7 +89,17 @@ type Order struct {
 	ExecutedVolume  float64
 	RemainingVolume float64
 	Price           float64
+	StopLimitPrice  float64
+	StopLoss        float64
+	TakeProfit      float64
 	Fee             float64
+	Magic           uint64
+	Comment         string
+	Reason          string
+	ExternalID      string
+	FillingType     string
+	TimeType        string
+	ExpirationAt    time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	GroupID         *int64
