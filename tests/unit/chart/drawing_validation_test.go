@@ -213,7 +213,6 @@ func TestValidateDrawingsUsesInProgressCandleAndRejectsInvalidContext(t *testing
 	}
 }
 
-
 func TestValidateDrawingsRejectsNonFiniteContextCloses(t *testing.T) {
 	for _, value := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 		ctx := drawingContext()
