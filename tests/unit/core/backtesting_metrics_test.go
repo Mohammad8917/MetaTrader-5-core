@@ -376,14 +376,15 @@ func TestReconstructDealsRejectsInvalidCloseByAndNettingConflicts(t *testing.T) 
 
 func TestReconstructDealsRejectsOverflowWithoutCorruptingPosition(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	badEntry := deal(1, 909, contracts.OrderSideBuy, contracts.DealEntryIn, 2, math.MaxFloat64, start)
+	productOverflow := deal(0, 908, contracts.OrderSideBuy, contracts.DealEntryIn, 2, math.MaxFloat64, start)
+	badEntry := deal(1, 909, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 100, start)
 	badEntry.Commission = math.MaxFloat64
 	badEntry.Fee = math.MaxFloat64
 	validEntry := deal(2, 909, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 1, start.Add(time.Minute))
 	badClose := deal(3, 909, contracts.OrderSideSell, contracts.DealEntryOut, 2, math.MaxFloat64, start.Add(2*time.Minute))
 	validClose := deal(4, 909, contracts.OrderSideSell, contracts.DealEntryOut, 2, 2, start.Add(3*time.Minute))
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
-		badEntry, validEntry, badClose, validClose,
+		productOverflow, badEntry, validEntry, badClose, validClose,
 	}, time.Time{})
 	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 2 {
 		t.Fatalf("overflow changed reconstructed state: trades=%#v open=%#v", trades, open)
@@ -416,5 +417,37 @@ func TestReconstructDealsAllowsReversalOnlyForNettingAccounts(t *testing.T) {
 	}, time.Time{})
 	if len(trades) != 1 || len(open) != 0 || trades[0].Side != contracts.OrderSideBuy || trades[0].Gross != 5 {
 		t.Fatalf("hedging INOUT was not rejected: trades=%#v open=%#v", trades, open)
+	}
+}
+
+
+func TestReconstructDealsRejectsOverflowingReversalWithoutClosingOldSegment(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	partial := deal(2, 1201, contracts.OrderSideSell, contracts.DealEntryOut, 1, math.MaxFloat64*0.75, start.Add(time.Minute))
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
+		deal(1, 1201, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 1, start),
+		partial,
+		deal(3, 1201, contracts.OrderSideSell, contracts.DealEntryInOut, 2, math.MaxFloat64*0.75, start.Add(2*time.Minute)),
+		deal(4, 1201, contracts.OrderSideSell, contracts.DealEntryOut, 1, 2, start.Add(3*time.Minute)),
+	}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 || trades[0].Side != contracts.OrderSideBuy {
+		t.Fatalf("overflowing reversal corrupted old segment: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsCloseByIsAtomicWhenOnePositionWouldOverflow(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	short := deal(2, 1302, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
+	short.Commission = math.MaxFloat64 * 0.75
+	closeBy := deal(3, 1301, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	closeBy.PositionByID = 1302
+	closeBy.Commission = math.MaxFloat64
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		deal(1, 1301, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		short,
+		closeBy,
+	}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 || open[1301] == nil || open[1302] == nil {
+		t.Fatalf("close-by partially mutated positions: trades=%#v open=%#v", trades, open)
 	}
 }
