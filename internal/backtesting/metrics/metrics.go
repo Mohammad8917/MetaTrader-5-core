@@ -242,10 +242,23 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 		if handledCloseBy[dealIndex] {
 			continue
 		}
-		if deal.PositionID == 0 || deal.Symbol == "" ||
-			(deal.Side != contracts.OrderSideBuy && deal.Side != contracts.OrderSideSell) ||
-			!finite(deal.Volume) || !finite(deal.Price) || !finite(deal.Profit) || !finite(deal.Commission) ||
-			!finite(deal.Swap) || !finite(deal.Fee) || deal.Volume <= 0 || deal.Price <= 0 {
+		if deal.Entry == contracts.DealEntryOutBy {
+			handledCloseBy[dealIndex] = true
+			if mode != contracts.AccountMarginModeRetailHedging {
+				continue
+			}
+			pairIndex := findCloseByPair(sorted, dealIndex)
+			if pairIndex < 0 {
+				continue
+			}
+			handledCloseBy[pairIndex] = true
+			pairTrades, ok := applyCloseByPair(positions, deal, sorted[pairIndex], from)
+			if ok {
+				closed = append(closed, pairTrades...)
+			}
+			continue
+		}
+		if !validDealInput(deal) {
 			continue
 		}
 		cost := deal.Commission + deal.Fee - deal.Swap
