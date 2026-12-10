@@ -1,0 +1,79 @@
+name: Deal Reconstruction Diagnostics
+
+on:
+  push:
+    branches:
+      - "transfer/reconstruct-deals-refactor-batch01"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    name: Fuzz, benchmark, and complexity diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Enumerate and run fuzz targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages="$(go list ./...)"
+          found=0
+          for package in $packages; do
+            targets="$(go test -list '^Fuzz' "$package" | grep '^Fuzz' || true)"
+            if [ -z "$targets" ]; then
+              continue
+            fi
+            while IFS= read -r target; do
+              [ -n "$target" ] || continue
+              found=1
+              echo "::group::Fuzz $target ($package)"
+              go test -run '^$' -fuzz "^$${target}$" -fuzztime=30s "$package"
+              echo "::endgroup::"
+            done <<< "$targets"
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::warning::No Go fuzz targets were discovered. Fuzzing is NOT verified."
+          fi
+
+      - name: Enumerate and run benchmarks
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages="$(go list ./...)"
+          found=0
+          for package in $packages; do
+            targets="$(go test -list '^Benchmark' "$package" | grep '^Benchmark' || true)"
+            if [ -z "$targets" ]; then
+              continue
+            fi
+            while IFS= read -r target; do
+              [ -n "$target" ] || continue
+              found=1
+              echo "::group::Benchmark $target ($package)"
+              go test -run '^$' -bench "^$${target}$" -benchmem "$package"
+              echo "::endgroup::"
+            done <<< "$targets"
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::warning::No Go benchmark targets were discovered. Performance baselines are NOT established."
+          fi
+
+      - name: Report cognitive complexity
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/uudashr/gocognit/cmd/gocognit@v1.2.0
+          echo "Functions with cognitive complexity above 30:"
+          "$(go env GOPATH)/bin/gocognit" -over 30 ./... || true
