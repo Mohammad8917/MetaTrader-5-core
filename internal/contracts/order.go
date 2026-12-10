@@ -76,13 +76,13 @@ const (
 type OrderReason string
 
 const (
-	OrderReasonClient    OrderReason = "CLIENT"
-	OrderReasonMobile    OrderReason = "MOBILE"
-	OrderReasonWeb       OrderReason = "WEB"
-	OrderReasonExpert    OrderReason = "EXPERT"
-	OrderReasonStopLoss  OrderReason = "SL"
+	OrderReasonClient     OrderReason = "CLIENT"
+	OrderReasonMobile     OrderReason = "MOBILE"
+	OrderReasonWeb        OrderReason = "WEB"
+	OrderReasonExpert     OrderReason = "EXPERT"
+	OrderReasonStopLoss   OrderReason = "SL"
 	OrderReasonTakeProfit OrderReason = "TP"
-	OrderReasonStopOut   OrderReason = "SO"
+	OrderReasonStopOut    OrderReason = "SO"
 )
 
 // OrderStatus is the lifecycle state of an order, not a deal or position state.
@@ -240,11 +240,11 @@ const (
 // MT5 POSITION_IDENTIFIER; Ticket is the operational POSITION_TICKET and may
 // change during a netting reversal.
 type Position struct {
-	Identifier uint64
-	Ticket     uint64
-	Symbol     string
-	Side       OrderSide
-	Volume     float64
+	Identifier   uint64
+	Ticket       uint64
+	Symbol       string
+	Side         OrderSide
+	Volume       float64
 	OpenPrice    float64
 	CurrentPrice float64
 	StopLoss     float64
