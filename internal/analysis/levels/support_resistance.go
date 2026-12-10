@@ -164,9 +164,6 @@ func RoundLevels(price float64) ([]float64, error) {
 	found := make([]float64, 0, 4)
 	for _, size := range []float64{step, step / 2} {
 		ratio := price / size
-		if !finite(ratio) {
-			return nil, fmt.Errorf("round-level ratio overflows for price %v", price)
-		}
 		below := math.Floor(ratio) * size
 		for _, level := range []float64{below, below + size} {
 			levelRatio := level / size
@@ -174,9 +171,6 @@ func RoundLevels(price float64) ([]float64, error) {
 				continue
 			}
 			level = math.Round(levelRatio) * size
-			if !finite(level) {
-				continue
-			}
 			duplicate := false
 			for _, existing := range found {
 				if math.Abs(existing-level) < size/1e6 {
@@ -188,9 +182,6 @@ func RoundLevels(price float64) ([]float64, error) {
 				found = append(found, level)
 			}
 		}
-	}
-	if len(found) == 0 {
-		return nil, fmt.Errorf("no finite round levels for price %v", price)
 	}
 	sort.Float64s(found)
 	return found, nil
