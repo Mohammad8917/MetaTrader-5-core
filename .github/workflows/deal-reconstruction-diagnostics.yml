@@ -39,7 +39,7 @@ jobs:
               [ -n "$target" ] || continue
               found=1
               echo "::group::Fuzz $target ($package)"
-              go test -run '^$' -fuzz "^\${target}$" -fuzztime=30s "$package"
+              go test -run '^$' -fuzz "^${target}$" -fuzztime=30s "$package"
               echo "::endgroup::"
             done <<< "$targets"
           done
@@ -62,7 +62,7 @@ jobs:
               [ -n "$target" ] || continue
               found=1
               echo "::group::Benchmark $target ($package)"
-              go test -run '^$' -bench "^\${target}$" -benchmem "$package"
+              go test -run '^$' -bench "^${target}$" -benchmem "$package"
               echo "::endgroup::"
             done <<< "$targets"
           done
