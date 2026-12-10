@@ -148,6 +148,51 @@ func sortNearest(zones []Zone) {
 	})
 }
 
+// RoundLevels returns nearby psychological price levels using the next lower
+// power-of-ten step and its half-step, sorted from low to high.
+func RoundLevels(price float64) ([]float64, error) {
+	if math.IsNaN(price) || math.IsInf(price, 0) {
+		return nil, fmt.Errorf("price must be finite: %v", price)
+	}
+	if price <= 0 {
+		return []float64{}, nil
+	}
+	step := math.Pow(10, math.Floor(math.Log10(price))-1)
+	if !finite(step) || step <= 0 || step/2 <= 0 {
+		return nil, fmt.Errorf("round-level step is not representable for price %v", price)
+	}
+	found := make([]float64, 0, 4)
+	for _, size := range []float64{step, step / 2} {
+		ratio := price / size
+		if !finite(ratio) {
+			return nil, fmt.Errorf("round-level ratio overflows for price %v", price)
+		}
+		below := math.Floor(ratio) * size
+		for _, level := range []float64{below, below + size} {
+			levelRatio := level / size
+			if !finite(level) || !finite(levelRatio) {
+				return nil, fmt.Errorf("round level overflows for price %v", price)
+			}
+			level = math.Round(levelRatio) * size
+			if !finite(level) {
+				return nil, fmt.Errorf("rounded level overflows for price %v", price)
+			}
+			duplicate := false
+			for _, existing := range found {
+				if math.Abs(existing-level) < size/1e6 {
+					duplicate = true
+					break
+				}
+			}
+			if !duplicate {
+				found = append(found, level)
+			}
+		}
+	}
+	sort.Float64s(found)
+	return found, nil
+}
+
 func finite(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
