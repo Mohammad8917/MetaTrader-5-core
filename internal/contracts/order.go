@@ -69,6 +69,7 @@ type Order struct {
 	ID              int64
 	Ticket          uint64
 	PositionID      uint64
+	PositionByID    uint64
 	Symbol          string
 	Side            OrderSide
 	Type            OrderType
@@ -96,6 +97,8 @@ const (
 
 // Deal is one broker execution. A single order may produce multiple deals;
 // position identity and entry semantics therefore belong to the deal record.
+// PositionByID is normalized from ORDER_POSITION_BY_ID on the linked order;
+// it is not a standalone DEAL_* property.
 type Deal struct {
 	Ticket       uint64
 	OrderTicket  uint64
