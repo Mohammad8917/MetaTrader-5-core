@@ -373,3 +373,49 @@ func TestReconstructDealsRejectsInvalidCloseByAndNettingConflicts(t *testing.T) 
 		t.Fatalf("invalid close-by changed hedging positions: trades=%#v open=%#v", trades, open)
 	}
 }
+
+
+func TestReconstructDealsRejectsOverflowWithoutCorruptingPosition(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	badEntry := deal(1, 909, contracts.OrderSideBuy, contracts.DealEntryIn, 2, math.MaxFloat64, start)
+	badEntry.Commission = math.MaxFloat64
+	badEntry.Fee = math.MaxFloat64
+	validEntry := deal(2, 909, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 1, start.Add(time.Minute))
+	badClose := deal(3, 909, contracts.OrderSideSell, contracts.DealEntryOut, 2, math.MaxFloat64, start.Add(2*time.Minute))
+	validClose := deal(4, 909, contracts.OrderSideSell, contracts.DealEntryOut, 2, 2, start.Add(3*time.Minute))
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
+		badEntry, validEntry, badClose, validClose,
+	}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 2 {
+		t.Fatalf("overflow changed reconstructed state: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsOrdersEqualTimeFillsByTicketAndStableTie(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	buy := deal(1, 1001, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	sell := deal(2, 1001, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
+	_, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{sell, buy}, time.Time{})
+	if open[1001] == nil || open[1001].Side != contracts.OrderSideBuy {
+		t.Fatalf("equal-time deals were not ordered by ticket: %#v", open[1001])
+	}
+
+	buy.Ticket = 5
+	sell.Ticket = 5
+	_, open = metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{sell, buy}, time.Time{})
+	if open[1001] == nil || open[1001].Side != contracts.OrderSideSell {
+		t.Fatalf("equal ticket order was not stable: %#v", open[1001])
+	}
+}
+
+func TestReconstructDealsAllowsReversalOnlyForNettingAccounts(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		deal(1, 1101, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		deal(2, 1101, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 110, start.Add(time.Minute)),
+		deal(3, 1101, contracts.OrderSideSell, contracts.DealEntryOut, 1, 105, start.Add(2*time.Minute)),
+	}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 || trades[0].Side != contracts.OrderSideBuy || trades[0].Gross != 5 {
+		t.Fatalf("hedging INOUT was not rejected: trades=%#v open=%#v", trades, open)
+	}
+}
