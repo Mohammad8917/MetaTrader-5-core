@@ -172,8 +172,19 @@ func TestRecentRangeRejectsEmptyInvalidAndOverflowingCandles(t *testing.T) {
 	if _, err := structure.RecentRange(invalid, 1); err == nil {
 		t.Fatal("high below low must be rejected")
 	}
+	invalidLater := []contracts.Candle{
+		structureCandle(5, 6, 4, 5, 0),
+		{High: math.NaN(), Low: 1},
+	}
+	if _, err := structure.RecentRange(invalidLater, 1); err == nil {
+		t.Fatal("invalid candle inside recent window must be rejected")
+	}
 	overflow := []contracts.Candle{{High: math.MaxFloat64, Low: -math.MaxFloat64}}
 	if _, err := structure.RecentRange(overflow, 1); err == nil {
 		t.Fatal("overflowing recent range must be rejected")
+	}
+	widthOverflow := []contracts.Candle{{High: math.MaxFloat64 / 2, Low: -math.MaxFloat64 / 2}}
+	if _, err := structure.RecentRange(widthOverflow, math.SmallestNonzeroFloat64); err == nil {
+		t.Fatal("overflowing ATR width must be rejected")
 	}
 }
