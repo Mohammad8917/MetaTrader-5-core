@@ -160,3 +160,46 @@ func TestDetectRejectsOverflowedClusterPriceSum(t *testing.T) {
 		t.Fatal("expected overflowed cluster sum to be rejected")
 	}
 }
+
+
+func TestRoundLevelsMatchesSourcePsychologicalLevels(t *testing.T) {
+	got, err := levels.RoundLevels(84200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []float64{84000, 84500, 85000}
+	if len(got) != len(want) {
+		t.Fatalf("round levels = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("round level %d = %v, want %v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestRoundLevelsHandlesNonPositiveAndRejectsNonFinitePrices(t *testing.T) {
+	for _, price := range []float64{0, -1} {
+		got, err := levels.RoundLevels(price)
+		if err != nil || len(got) != 0 {
+			t.Errorf("RoundLevels(%v) = %v, %v; want empty, nil", price, got, err)
+		}
+	}
+	for _, price := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), math.SmallestNonzeroFloat64} {
+		if got, err := levels.RoundLevels(price); err == nil || got != nil {
+			t.Errorf("RoundLevels(%v) = %v, %v; want error", price, got, err)
+		}
+	}
+}
+
+func TestRoundLevelsRemainsFiniteAtLargePrices(t *testing.T) {
+	got, err := levels.RoundLevels(math.MaxFloat64)
+	if err != nil || len(got) == 0 {
+		t.Fatalf("RoundLevels(MaxFloat64) = %v, %v", got, err)
+	}
+	for _, level := range got {
+		if math.IsNaN(level) || math.IsInf(level, 0) {
+			t.Fatalf("non-finite round level: %v", level)
+		}
+	}
+}
