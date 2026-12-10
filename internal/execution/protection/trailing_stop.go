@@ -15,13 +15,16 @@ type MarketQuote struct {
 // TrailingLevel places a stop distance ATR behind the executable exit price,
 // rounded away from the market.
 func TrailingLevel(side Side, exit, distance, atr, tick float64) float64 {
+	if !validSide(side) {
+		return math.NaN()
+	}
 	return RoundAway(side, exit-sign(side)*distance*atr, tick)
 }
 
 // Favorable returns the best favorable movement since entry, in ATR. Invalid
 // or unavailable inputs produce zero rather than a misleading positive value.
 func Favorable(side Side, entry, best, atr float64) float64 {
-	if atr <= 0 || best == 0 || entry <= 0 ||
+	if !validSide(side) || atr <= 0 || best == 0 || entry <= 0 ||
 		math.IsNaN(atr) || math.IsInf(atr, 0) ||
 		math.IsNaN(best) || math.IsInf(best, 0) ||
 		math.IsNaN(entry) || math.IsInf(entry, 0) {
@@ -33,7 +36,10 @@ func Favorable(side Side, entry, best, atr float64) float64 {
 // ExitPrice estimates the executable exit: bid close for a buy, ask for a
 // sell; when ask is unavailable, close plus a known positive spread.
 func ExitPrice(side Side, quote MarketQuote) float64 {
-	if side != SideSell {
+	if !validSide(side) {
+		return math.NaN()
+	}
+	if side == SideBuy {
 		return quote.Close
 	}
 	if quote.Ask > 0 && !math.IsInf(quote.Ask, 0) && !math.IsNaN(quote.Ask) {
@@ -45,7 +51,10 @@ func ExitPrice(side Side, quote MarketQuote) float64 {
 // BestExit returns the best price reached in favor of the position: high for
 // a buy, low plus spread for a sell.
 func BestExit(side Side, quote MarketQuote) float64 {
-	if side != SideSell {
+	if !validSide(side) {
+		return math.NaN()
+	}
+	if side == SideBuy {
 		return quote.High
 	}
 	return quote.Low + spreadOf(quote)
