@@ -216,12 +216,18 @@ func deal(ticket, positionID uint64, side contracts.OrderSide, entry contracts.D
 	}
 }
 
+func dealWithProfit(ticket, positionID uint64, side contracts.OrderSide, entry contracts.DealEntry, volume, price float64, at time.Time, profit float64) contracts.Deal {
+	result := deal(ticket, positionID, side, entry, volume, price, at)
+	result.Profit = profit
+	return result
+}
+
 func TestReconstructDealsSupportsIndependentHedgingPositions(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	deals := []contracts.Deal{
 		deal(1, 101, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
 		deal(2, 202, contracts.OrderSideSell, contracts.DealEntryIn, 2, 110, start.Add(time.Minute)),
-		func() contracts.Deal { d := deal(3, 101, contracts.OrderSideSell, contracts.DealEntryOut, 1, 105, start.Add(2*time.Minute)); d.Profit = 5; return d }(),
+		dealWithProfit(3, 101, contracts.OrderSideSell, contracts.DealEntryOut, 1, 105, start.Add(2*time.Minute), 5),
 	}
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, deals, time.Time{})
 	if len(trades) != 1 || len(open) != 1 {
@@ -393,7 +399,7 @@ func TestReconstructDealsFiltersCompletedTradesByCloseTime(t *testing.T) {
 	from := start.Add(2 * time.Minute)
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
 		deal(1, 404, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
-		func() contracts.Deal { d := deal(2, 404, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(time.Minute)); d.Profit = 1; return d }(),
+		dealWithProfit(2, 404, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(time.Minute), 1),
 	}, from)
 	if len(trades) != 0 || len(open) != 0 {
 		t.Fatalf("pre-period closed trade leaked: trades=%#v open=%#v", trades, open)
@@ -484,7 +490,7 @@ func TestReconstructDealsAllowsReversalOnlyForNettingAccounts(t *testing.T) {
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
 		deal(1, 1101, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
 		deal(2, 1101, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 110, start.Add(time.Minute)),
-		func() contracts.Deal { d := deal(3, 1101, contracts.OrderSideSell, contracts.DealEntryOut, 1, 105, start.Add(2*time.Minute)); d.Profit = 5; return d }(),
+		dealWithProfit(3, 1101, contracts.OrderSideSell, contracts.DealEntryOut, 1, 105, start.Add(2*time.Minute), 5),
 	}, time.Time{})
 	if len(trades) != 1 || len(open) != 0 || trades[0].Side != contracts.OrderSideBuy || trades[0].Gross != 5 {
 		t.Fatalf("hedging INOUT was not rejected: trades=%#v open=%#v", trades, open)
@@ -498,8 +504,8 @@ func TestReconstructDealsRejectsOverflowingReversalWithoutClosingOldSegment(t *t
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
 		deal(1, 1201, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 1, start),
 		partial,
-		func() contracts.Deal { d := deal(3, 1201, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 102, start.Add(2*time.Minute)); d.Profit = math.MaxFloat64 * 0.75; return d }(),
-		func() contracts.Deal { d := deal(4, 1201, contracts.OrderSideSell, contracts.DealEntryOut, 1, 2, start.Add(3*time.Minute)); d.Profit = 1; return d }(),
+		dealWithProfit(3, 1201, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 102, start.Add(2*time.Minute), math.MaxFloat64 * 0.75),
+		dealWithProfit(4, 1201, contracts.OrderSideSell, contracts.DealEntryOut, 1, 2, start.Add(3*time.Minute), 1),
 	}, time.Time{})
 	if len(trades) != 1 || len(open) != 0 || trades[0].Side != contracts.OrderSideBuy {
 		t.Fatalf("overflowing reversal corrupted old segment: trades=%#v open=%#v", trades, open)
@@ -536,9 +542,9 @@ func TestReconstructDealsReweightsRemainingBasisAfterPartialCloseAndAdd(t *testi
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
 		deal(1, 1501, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 100, start),
-		func() contracts.Deal { d := deal(2, 1501, contracts.OrderSideSell, contracts.DealEntryOut, 0.5, 110, start.Add(time.Minute)); d.Profit = 5; return d }(),
+		dealWithProfit(2, 1501, contracts.OrderSideSell, contracts.DealEntryOut, 0.5, 110, start.Add(time.Minute), 5),
 		deal(3, 1501, contracts.OrderSideBuy, contracts.DealEntryIn, 0.5, 120, start.Add(2*time.Minute)),
-		func() contracts.Deal { d := deal(4, 1501, contracts.OrderSideSell, contracts.DealEntryOut, 2, 130, start.Add(3*time.Minute)); d.Profit = 50; return d }(),
+		dealWithProfit(4, 1501, contracts.OrderSideSell, contracts.DealEntryOut, 2, 130, start.Add(3*time.Minute), 50),
 	}, time.Time{})
 	if len(trades) != 1 || len(open) != 0 {
 		t.Fatalf("partial close/add result trades=%#v open=%#v", trades, open)
