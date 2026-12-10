@@ -115,6 +115,23 @@ const (
 	DealEntryOutBy DealEntry = "OUT_BY"
 )
 
+// DealReason identifies why the broker executed a deal.
+type DealReason string
+
+const (
+	DealReasonClient          DealReason = "CLIENT"
+	DealReasonMobile          DealReason = "MOBILE"
+	DealReasonWeb             DealReason = "WEB"
+	DealReasonExpert          DealReason = "EXPERT"
+	DealReasonStopLoss        DealReason = "SL"
+	DealReasonTakeProfit      DealReason = "TP"
+	DealReasonStopOut         DealReason = "SO"
+	DealReasonRollover        DealReason = "ROLLOVER"
+	DealReasonVariationMargin DealReason = "VMARGIN"
+	DealReasonSplit           DealReason = "SPLIT"
+	DealReasonCorporateAction DealReason = "CORPORATE_ACTION"
+)
+
 // Deal is one broker execution. A single order may produce multiple deals;
 // position identity and entry semantics therefore belong to the deal record.
 // PositionByID is normalized from ORDER_POSITION_BY_ID on the linked order;
@@ -127,6 +144,10 @@ type Deal struct {
 	Symbol       string
 	Side         OrderSide
 	Entry        DealEntry
+	Reason       DealReason
+	Magic        uint64
+	Comment      string
+	ExternalID   string
 	Volume       float64
 	Price        float64
 	Profit       float64
@@ -148,6 +169,10 @@ type Position struct {
 	OpenPrice  float64
 	StopLoss   float64
 	TakeProfit float64
+	Magic      uint64
+	Reason     string
+	Comment    string
+	ExternalID string
 	OpenedAt   time.Time
 	UpdatedAt  time.Time
 }
