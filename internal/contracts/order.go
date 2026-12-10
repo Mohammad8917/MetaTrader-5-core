@@ -47,17 +47,17 @@ const (
 type OrderStatus string
 
 const (
-	OrderStatusStarted        OrderStatus = "STARTED"
-	OrderStatusNew            OrderStatus = "NEW"
-	OrderStatusRequestAdd     OrderStatus = "REQUEST_ADD"
-	OrderStatusRequestModify  OrderStatus = "REQUEST_MODIFY"
-	OrderStatusRequestCancel  OrderStatus = "REQUEST_CANCEL"
-	OrderStatusPlaced         OrderStatus = "PLACED"
+	OrderStatusStarted         OrderStatus = "STARTED"
+	OrderStatusNew             OrderStatus = "NEW"
+	OrderStatusRequestAdd      OrderStatus = "REQUEST_ADD"
+	OrderStatusRequestModify   OrderStatus = "REQUEST_MODIFY"
+	OrderStatusRequestCancel   OrderStatus = "REQUEST_CANCEL"
+	OrderStatusPlaced          OrderStatus = "PLACED"
 	OrderStatusPartiallyFilled OrderStatus = "PARTIALLY_FILLED"
-	OrderStatusFilled         OrderStatus = "FILLED"
-	OrderStatusCanceled       OrderStatus = "CANCELED"
-	OrderStatusRejected       OrderStatus = "REJECTED"
-	OrderStatusExpired        OrderStatus = "EXPIRED"
+	OrderStatusFilled          OrderStatus = "FILLED"
+	OrderStatusCanceled        OrderStatus = "CANCELED"
+	OrderStatusRejected        OrderStatus = "REJECTED"
+	OrderStatusExpired         OrderStatus = "EXPIRED"
 )
 
 // Order is the normalized execution request/record consumed by execution and
