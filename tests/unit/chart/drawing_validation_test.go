@@ -229,7 +229,6 @@ func TestValidateDrawingsRejectsNonFiniteContextCloses(t *testing.T) {
 	}
 }
 
-
 func TestValidateDrawingsFallsBackToLastCandleAndUnknownZoneClose(t *testing.T) {
 	ctx := drawingContext()
 	ctx.Latest = time.Time{}

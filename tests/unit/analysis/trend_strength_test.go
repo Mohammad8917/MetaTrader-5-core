@@ -118,7 +118,6 @@ func TestDMIComputesLargeFiniteDirectionalRatiosWithoutIntermediateOverflow(t *t
 	}
 }
 
-
 func TestDMIPropagatesTrueRangeOverflow(t *testing.T) {
 	high := []float64{math.MaxFloat64, math.MaxFloat64}
 	low := []float64{-math.MaxFloat64, -math.MaxFloat64}

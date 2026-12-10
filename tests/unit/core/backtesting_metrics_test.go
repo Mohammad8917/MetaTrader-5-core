@@ -653,7 +653,6 @@ func TestReconstructDealsPairsRepeatedCloseByExecutionsByOrderTicket(t *testing.
 	}
 }
 
-
 func TestDealTypeIsTradingOnlyForBuyAndSell(t *testing.T) {
 	cases := []struct {
 		dealType contracts.DealType
