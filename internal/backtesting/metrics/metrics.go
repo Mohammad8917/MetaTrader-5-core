@@ -17,6 +17,7 @@ const (
 	ReasonStopEntry  = "stop_entry"
 	ReasonStopLoss   = "stop_loss"
 	ReasonTakeProfit = "take_profit"
+	ReasonCloseBy    = "close_by"
 )
 
 // Trade is a position rebuilt from filled orders, from flat to flat.
@@ -62,9 +63,12 @@ type Point struct {
 // EntryReason maps an entry order type to the reason shown in a report.
 func EntryReason(order contracts.Order) string {
 	switch order.Type {
-	case contracts.OrderTypeLimit, contracts.OrderTypeLimitMaker:
+	case contracts.OrderTypeLimit, contracts.OrderTypeLimitMaker,
+		contracts.OrderTypeBuyLimit, contracts.OrderTypeSellLimit:
 		return ReasonLimit
-	case contracts.OrderTypeStopLoss, contracts.OrderTypeStopLossLimit:
+	case contracts.OrderTypeStopLoss, contracts.OrderTypeStopLossLimit,
+		contracts.OrderTypeBuyStop, contracts.OrderTypeSellStop,
+		contracts.OrderTypeBuyStopLimit, contracts.OrderTypeSellStopLimit:
 		return ReasonStopEntry
 	default:
 		return ReasonMarket
@@ -82,8 +86,10 @@ func ExitReason(order contracts.Order, own map[int64]string) string {
 		return ReasonStopLoss
 	case contracts.OrderTypeLimitMaker, contracts.OrderTypeTakeProfit, contracts.OrderTypeTakeProfitLimit:
 		return ReasonTakeProfit
-	case contracts.OrderTypeLimit:
+	case contracts.OrderTypeBuyLimit, contracts.OrderTypeSellLimit, contracts.OrderTypeLimit:
 		return ReasonLimit
+	case contracts.OrderTypeCloseBy:
+		return ReasonCloseBy
 	default:
 		return ReasonMarket
 	}
