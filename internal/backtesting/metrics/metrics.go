@@ -242,6 +242,7 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 		position := positions[deal.PositionID]
 		switch deal.Entry {
 		case contracts.DealEntryIn:
+			isNewPosition := position == nil
 			if position != nil {
 				if position.Symbol != deal.Symbol || position.Side != deal.Side {
 					continue
@@ -254,7 +255,6 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 					PositionID: deal.PositionID, Symbol: deal.Symbol, Side: deal.Side,
 					OpenedAt: deal.ExecutedAt.Unix(), EntryReason: "deal_in",
 				}
-				positions[deal.PositionID] = position
 			}
 			quantity := position.Quantity + deal.Volume
 			entryValue := position.EntryValue + deal.Price*deal.Volume
@@ -262,6 +262,9 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 			fees := position.Fees + cost
 			if !finite(quantity) || !finite(entryValue) || !finite(entryUnits) || !finite(fees) {
 				continue
+			}
+			if isNewPosition {
+				positions[deal.PositionID] = position
 			}
 			position.Quantity = quantity
 			position.Peak = math.Max(position.Peak, quantity)
@@ -271,6 +274,9 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 		case contracts.DealEntryOut:
 			if position == nil || position.Symbol != deal.Symbol ||
 				position.Side == deal.Side || deal.Volume > position.Quantity+position.Peak*1e-9 {
+				continue
+			}
+			if !validDealClose(position, deal.Volume, deal.Price, cost) {
 				continue
 			}
 			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, cost, "deal_out", deal.ExecutedAt, from); done {
@@ -294,6 +300,9 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 			}
 			if remaining > deal.Volume*1e-9 && mode.IsNetting() &&
 				hasActiveSymbolPosition(positions, deal.Symbol, deal.PositionID) {
+				continue
+			}
+			if !validDealClose(position, oldQuantity, deal.Price, oldCost) {
 				continue
 			}
 			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, oldCost, "deal_inout", deal.ExecutedAt, from); done && trade.Symbol != "" {
@@ -321,6 +330,10 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				continue
 			}
 			halfCost := cost / 2
+			if !validDealClose(position, deal.Volume, deal.Price, halfCost) ||
+				!validDealClose(other, deal.Volume, deal.Price, halfCost) {
+				continue
+			}
 			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, halfCost, "close_by", deal.ExecutedAt, from); done {
 				if trade.Symbol != "" {
 					closed = append(closed, trade)
@@ -347,8 +360,26 @@ func hasActiveSymbolPosition(positions map[uint64]*OpenPosition, symbol string, 
 	return false
 }
 
-func closeDealPosition(position *OpenPosition, volume, price, cost float64, reason string, at, from time.Time) (Trade, bool) {
+func validDealClose(position *OpenPosition, volume, price, cost float64) bool {
 	if position == nil || position.EntryUnits <= 0 || volume <= 0 || volume > position.Quantity+position.Peak*1e-9 {
+		return false
+	}
+	average := position.EntryValue / position.EntryUnits
+	sign := 1.0
+	if position.Side == contracts.OrderSideSell {
+		sign = -1
+	}
+	gross := position.Gross + sign*(price-average)*volume
+	fees := position.Fees + cost
+	exitValue := position.ExitValue + price*volume
+	exitUnits := position.ExitUnits + volume
+	quantity := position.Quantity - volume
+	return finite(average) && finite(gross) && finite(fees) && finite(exitValue) &&
+		finite(exitUnits) && finite(quantity) && exitUnits > 0
+}
+
+func closeDealPosition(position *OpenPosition, volume, price, cost float64, reason string, at, from time.Time) (Trade, bool) {
+	if !validDealClose(position, volume, price, cost) {
 		return Trade{}, false
 	}
 	average := position.EntryValue / position.EntryUnits
@@ -361,10 +392,6 @@ func closeDealPosition(position *OpenPosition, volume, price, cost float64, reas
 	exitValue := position.ExitValue + price*volume
 	exitUnits := position.ExitUnits + volume
 	quantity := position.Quantity - volume
-	if !finite(average) || !finite(gross) || !finite(fees) || !finite(exitValue) ||
-		!finite(exitUnits) || !finite(quantity) {
-		return Trade{}, false
-	}
 	position.Gross = gross
 	position.Fees = fees
 	position.ExitValue = exitValue
@@ -376,11 +403,16 @@ func closeDealPosition(position *OpenPosition, volume, price, cost float64, reas
 	if at.Before(from) {
 		return Trade{}, true
 	}
+	exit := position.ExitValue / position.ExitUnits
+	net := position.Gross - position.Fees
+	if !finite(exit) || !finite(net) {
+		return Trade{}, true
+	}
 	return Trade{
 		PositionID: position.PositionID, Symbol: position.Symbol, Side: position.Side,
 		Quantity: position.Peak, OpenedAt: position.OpenedAt, ClosedAt: at.Unix(),
-		Entry: average, Exit: position.ExitValue / position.ExitUnits,
-		Gross: position.Gross, Fees: position.Fees, Net: position.Gross - position.Fees,
+		Entry: average, Exit: exit,
+		Gross: position.Gross, Fees: position.Fees, Net: net,
 		EntryReason: position.EntryReason, ExitReason: reason,
 	}, true
 }
