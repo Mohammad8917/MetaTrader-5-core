@@ -38,8 +38,8 @@ jobs:
           awk '
             $1 == "mode:" { next }
             {
-              key = $1 " " $2 " " $3
-              count[key] += $4
+              key = $1 " " $2
+              count[key] += $3
             }
             END {
               uncovered = 0
