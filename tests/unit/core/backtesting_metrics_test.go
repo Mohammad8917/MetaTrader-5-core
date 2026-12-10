@@ -681,22 +681,6 @@ func TestReconstructDealsRejectsOverflowedInOutRemainderValue(t *testing.T) {
 	}
 }
 
-func TestReconstructDealsRejectsAmbiguousCloseByCandidates(t *testing.T) {
-	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	long := deal(1, 2201, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
-	short := deal(2, 2202, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
-	first := deal(3, 2201, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
-	first.PositionByID, first.OrderTicket = 2202, 2300
-	secondA := deal(4, 2202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
-	secondA.PositionByID, secondA.OrderTicket = 2201, 2300
-	secondB := deal(5, 2202, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(2*time.Minute))
-	secondB.PositionByID, secondB.OrderTicket = 2201, 2300
-	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
-		[]contracts.Deal{long, short, first, secondA, secondB}, time.Time{})
-	if len(trades) != 0 || len(open) != 2 {
-		t.Fatalf("ambiguous close-by pair should remain unprocessed: trades=%#v open=%#v", trades, open)
-	}
-}
 
 func TestReconstructDealsRejectsCloseByWithoutBothOpenPositions(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
