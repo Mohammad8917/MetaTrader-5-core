@@ -52,7 +52,42 @@ const (
 	OrderTypeTakeProfitLimit OrderType = "TAKE_PROFIT_LIMIT"
 )
 
+// OrderFillingType is the MT5 execution-volume policy.
+type OrderFillingType string
+
+const (
+	OrderFillingFOK    OrderFillingType = "FOK"
+	OrderFillingIOC    OrderFillingType = "IOC"
+	OrderFillingReturn OrderFillingType = "RETURN"
+	OrderFillingBOC    OrderFillingType = "BOC"
+)
+
+// OrderTimeType is the MT5 order lifetime policy.
+type OrderTimeType string
+
+const (
+	OrderTimeGTC          OrderTimeType = "GTC"
+	OrderTimeDay          OrderTimeType = "DAY"
+	OrderTimeSpecified    OrderTimeType = "SPECIFIED"
+	OrderTimeSpecifiedDay OrderTimeType = "SPECIFIED_DAY"
+)
+
+// OrderReason identifies the source that placed an MT5 order.
+type OrderReason string
+
+const (
+	OrderReasonClient OrderReason = "CLIENT"
+	OrderReasonMobile OrderReason = "MOBILE"
+	OrderReasonWeb    OrderReason = "WEB"
+	OrderReasonExpert OrderReason = "EXPERT"
+	OrderReasonStopLoss OrderReason = "SL"
+	OrderReasonTakeProfit OrderReason = "TP"
+	OrderReasonStopOut OrderReason = "SO"
+)
+
 // OrderStatus is the lifecycle state of an order, not a deal or position state.
+// PARTIAL and the request states map directly to MT5. NEW, PARTIALLY_FILLED,
+// and PENDING_CANCEL are retained as normalized compatibility states.
 type OrderStatus string
 
 const (
@@ -95,11 +130,12 @@ type Order struct {
 	Fee             float64
 	Magic           uint64
 	Comment         string
-	Reason          string
+	Reason          OrderReason
 	ExternalID      string
-	FillingType     string
-	TimeType        string
+	FillingType     OrderFillingType
+	TimeType        OrderTimeType
 	ExpirationAt    time.Time
+	CurrentPrice    float64
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	GroupID         *int64
@@ -114,6 +150,36 @@ const (
 	DealEntryInOut DealEntry = "INOUT"
 	DealEntryOutBy DealEntry = "OUT_BY"
 )
+
+// DealType identifies the economic kind of an MT5 deal. Non-trading deal types
+// are retained in the contract but are not position-entry/exit instructions.
+type DealType string
+
+const (
+	DealTypeBuy                  DealType = "BUY"
+	DealTypeSell                 DealType = "SELL"
+	DealTypeBalance              DealType = "BALANCE"
+	DealTypeCredit               DealType = "CREDIT"
+	DealTypeCharge               DealType = "CHARGE"
+	DealTypeCorrection           DealType = "CORRECTION"
+	DealTypeBonus                DealType = "BONUS"
+	DealTypeCommission           DealType = "COMMISSION"
+	DealTypeCommissionDaily      DealType = "COMMISSION_DAILY"
+	DealTypeCommissionMonthly    DealType = "COMMISSION_MONTHLY"
+	DealTypeCommissionAgentDaily DealType = "COMMISSION_AGENT_DAILY"
+	DealTypeCommissionAgentMonthly DealType = "COMMISSION_AGENT_MONTHLY"
+	DealTypeInterest             DealType = "INTEREST"
+	DealTypeBuyCanceled          DealType = "BUY_CANCELED"
+	DealTypeSellCanceled         DealType = "SELL_CANCELED"
+	DealTypeDividend              DealType = "DIVIDEND"
+	DealTypeDividendFranked       DealType = "DIVIDEND_FRANKED"
+	DealTypeTax                   DealType = "TAX"
+)
+
+// IsTrading reports whether the deal type changes a market position.
+func (dealType DealType) IsTrading() bool {
+	return dealType == DealTypeBuy || dealType == DealTypeSell
+}
 
 // DealReason identifies why the broker executed a deal.
 type DealReason string
@@ -140,6 +206,7 @@ type Deal struct {
 	Ticket       uint64
 	OrderTicket  uint64
 	PositionID   uint64
+	Type         DealType
 	PositionByID uint64
 	Symbol       string
 	Side         OrderSide
@@ -150,12 +217,24 @@ type Deal struct {
 	ExternalID   string
 	Volume       float64
 	Price        float64
+	StopLoss     float64
+	TakeProfit   float64
 	Profit       float64
 	Commission   float64
 	Swap         float64
 	Fee          float64
 	ExecutedAt   time.Time
 }
+
+// PositionReason identifies how an MT5 position was opened.
+type PositionReason string
+
+const (
+	PositionReasonClient PositionReason = "CLIENT"
+	PositionReasonMobile PositionReason = "MOBILE"
+	PositionReasonWeb    PositionReason = "WEB"
+	PositionReasonExpert PositionReason = "EXPERT"
+)
 
 // Position is the current broker position snapshot. Identifier is the stable
 // MT5 POSITION_IDENTIFIER; Ticket is the operational POSITION_TICKET and may
@@ -166,11 +245,14 @@ type Position struct {
 	Symbol     string
 	Side       OrderSide
 	Volume     float64
-	OpenPrice  float64
-	StopLoss   float64
-	TakeProfit float64
-	Magic      uint64
-	Reason     string
+	OpenPrice    float64
+	CurrentPrice float64
+	StopLoss     float64
+	TakeProfit   float64
+	Swap         float64
+	Profit       float64
+	Magic        uint64
+	Reason       PositionReason
 	Comment    string
 	ExternalID string
 	OpenedAt   time.Time
