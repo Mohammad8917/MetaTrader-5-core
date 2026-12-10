@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "transfer/reconstruct-deals-refactor-batch01"
+      - "transfer/reconstruct-deals-refactor-batch02"
   workflow_dispatch:
 
 permissions:
