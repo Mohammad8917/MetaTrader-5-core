@@ -158,7 +158,7 @@ func RoundLevels(price float64) ([]float64, error) {
 		return []float64{}, nil
 	}
 	step := math.Pow(10, math.Floor(math.Log10(price))-1)
-	if !finite(step) || step <= 0 || step/2 <= 0 {
+	if !finite(step) || step <= 0 || step/2 <= 0 || price < step {
 		return nil, fmt.Errorf("round-level step is not representable for price %v", price)
 	}
 	found := make([]float64, 0, 4)
@@ -171,11 +171,11 @@ func RoundLevels(price float64) ([]float64, error) {
 		for _, level := range []float64{below, below + size} {
 			levelRatio := level / size
 			if !finite(level) || !finite(levelRatio) {
-				return nil, fmt.Errorf("round level overflows for price %v", price)
+				continue
 			}
 			level = math.Round(levelRatio) * size
 			if !finite(level) {
-				return nil, fmt.Errorf("rounded level overflows for price %v", price)
+				continue
 			}
 			duplicate := false
 			for _, existing := range found {
@@ -188,6 +188,9 @@ func RoundLevels(price float64) ([]float64, error) {
 				found = append(found, level)
 			}
 		}
+	}
+	if len(found) == 0 {
+		return nil, fmt.Errorf("no finite round levels for price %v", price)
 	}
 	sort.Float64s(found)
 	return found, nil
