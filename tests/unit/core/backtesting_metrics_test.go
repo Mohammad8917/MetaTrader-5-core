@@ -297,3 +297,80 @@ func TestReconstructDealsRejectsInvalidModeAndMalformedDeals(t *testing.T) {
 		t.Fatalf("malformed deal result = %#v %#v", trades, open)
 	}
 }
+
+
+func TestReconstructDealsHandlesPartialFillsAndPartialCloses(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	first := deal(1, 303, contracts.OrderSideBuy, contracts.DealEntryIn, 0.4, 100, start)
+	first.Commission = 0.4
+	second := deal(2, 303, contracts.OrderSideBuy, contracts.DealEntryIn, 0.6, 102, start.Add(time.Minute))
+	second.Commission = 0.6
+	partial := deal(3, 303, contracts.OrderSideSell, contracts.DealEntryOut, 0.25, 104, start.Add(2*time.Minute))
+	partial.Commission = 0.25
+	final := deal(4, 303, contracts.OrderSideSell, contracts.DealEntryOut, 0.75, 105, start.Add(3*time.Minute))
+	final.Commission = 0.75
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		first, second, partial, final,
+	}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 {
+		t.Fatalf("partial fill/close result trades=%#v open=%#v", trades, open)
+	}
+	got := trades[0]
+	if got.PositionID != 303 || got.Quantity != 1 || math.Abs(got.Entry-101.2) > 1e-12 ||
+		math.Abs(got.Exit-104.75) > 1e-12 || math.Abs(got.Gross-3.55) > 1e-12 ||
+		math.Abs(got.Fees-2) > 1e-12 || math.Abs(got.Net-1.55) > 1e-12 {
+		t.Fatalf("partial fill/close trade = %#v", got)
+	}
+}
+
+func TestReconstructDealsFiltersCompletedTradesByCloseTime(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	from := start.Add(2 * time.Minute)
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{
+		deal(1, 404, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		deal(2, 404, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(time.Minute)),
+	}, from)
+	if len(trades) != 0 || len(open) != 0 {
+		t.Fatalf("pre-period closed trade leaked: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsIgnoresMalformedTransitionsAndKeepsPosition(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	wrongSideEntry := deal(2, 505, contracts.OrderSideSell, contracts.DealEntryIn, 1, 101, start.Add(time.Minute))
+	wrongSideEntry.Symbol = "EURUSD"
+	wrongSymbolExit := deal(3, 505, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(2*time.Minute))
+	wrongSymbolExit.Symbol = "GBPUSD"
+	overClose := deal(4, 505, contracts.OrderSideSell, contracts.DealEntryOut, 2, 101, start.Add(3*time.Minute))
+	undersizedReversal := deal(5, 505, contracts.OrderSideSell, contracts.DealEntryInOut, 0.5, 101, start.Add(4*time.Minute))
+	invalidCost := deal(6, 505, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(5*time.Minute))
+	invalidCost.Commission = math.NaN()
+	unknownEntry := deal(7, 505, contracts.OrderSideSell, contracts.DealEntry("UNKNOWN"), 1, 101, start.Add(6*time.Minute))
+	validExit := deal(8, 505, contracts.OrderSideSell, contracts.DealEntryOut, 1, 101, start.Add(7*time.Minute))
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		deal(1, 505, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		wrongSideEntry, wrongSymbolExit, overClose, undersizedReversal, invalidCost, unknownEntry, validExit,
+	}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 1 {
+		t.Fatalf("malformed transitions damaged position: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsRejectsInvalidCloseByAndNettingConflicts(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	long := deal(1, 606, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	short := deal(2, 707, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
+	closeBy := deal(3, 606, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	closeBy.PositionByID = 606
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{long, short, closeBy}, time.Time{})
+	if len(trades) != 0 || len(open) != 1 || open[606] == nil || open[707] != nil {
+		t.Fatalf("netting/invalid close-by result trades=%#v open=%#v", trades, open)
+	}
+
+	wrongPair := deal(3, 606, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	wrongPair.PositionByID = 808
+	trades, open = metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{long, short, wrongPair}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 {
+		t.Fatalf("invalid close-by changed hedging positions: trades=%#v open=%#v", trades, open)
+	}
+}
