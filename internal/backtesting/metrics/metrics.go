@@ -21,6 +21,7 @@ const (
 
 // Trade is a position rebuilt from filled orders, from flat to flat.
 type Trade struct {
+	PositionID  uint64
 	Symbol      string
 	Side        contracts.OrderSide
 	Quantity    float64
@@ -37,6 +38,7 @@ type Trade struct {
 
 // OpenPosition is the remaining state of a position after the last fill.
 type OpenPosition struct {
+	PositionID  uint64
 	Symbol      string
 	Side        contracts.OrderSide
 	Quantity    float64
@@ -197,4 +199,160 @@ func Drawdown(points []Point) (absolute, fraction float64) {
 
 func finite(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0)
+}
+
+
+// ReconstructDeals rebuilds independent MT5 positions from execution deals.
+// Netting accounts may have only one active position per symbol; hedging
+// accounts may hold multiple positions, including opposite sides, per symbol.
+// PositionID is the stable MT5 position identifier. An INOUT reversal closes
+// the old trade segment and starts a new segment under the same identifier.
+// Gross is calculated from price differences; contract-size and account-currency
+// conversion are intentionally outside this generic metrics layer.
+func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, from time.Time) ([]Trade, map[uint64]*OpenPosition) {
+	positions := make(map[uint64]*OpenPosition)
+	if !mode.IsValid() {
+		return nil, positions
+	}
+	sorted := slices.Clone(deals)
+	slices.SortStableFunc(sorted, func(a, b contracts.Deal) int {
+		if comparison := a.ExecutedAt.Compare(b.ExecutedAt); comparison != 0 {
+			return comparison
+		}
+		switch {
+		case a.Ticket < b.Ticket:
+			return -1
+		case a.Ticket > b.Ticket:
+			return 1
+		default:
+			return 0
+		}
+	})
+	var closed []Trade
+	for _, deal := range sorted {
+		if deal.PositionID == 0 || deal.Symbol == "" ||
+			(deal.Side != contracts.OrderSideBuy && deal.Side != contracts.OrderSideSell) ||
+			!finite(deal.Volume) || !finite(deal.Price) || !finite(deal.Commission) ||
+			!finite(deal.Swap) || !finite(deal.Fee) || deal.Volume <= 0 || deal.Price <= 0 {
+			continue
+		}
+		cost := deal.Commission + deal.Fee - deal.Swap
+		if !finite(cost) {
+			continue
+		}
+		position := positions[deal.PositionID]
+		switch deal.Entry {
+		case contracts.DealEntryIn:
+			if position != nil {
+				if position.Symbol != deal.Symbol || position.Side != deal.Side {
+					continue
+				}
+			} else {
+				if mode.IsNetting() && hasActiveSymbolPosition(positions, deal.Symbol, deal.PositionID) {
+					continue
+				}
+				position = &OpenPosition{
+					PositionID: deal.PositionID, Symbol: deal.Symbol, Side: deal.Side,
+					OpenedAt: deal.ExecutedAt.Unix(), EntryReason: "deal_in",
+				}
+				positions[deal.PositionID] = position
+			}
+			position.Quantity += deal.Volume
+			position.Peak = math.Max(position.Peak, position.Quantity)
+			position.EntryValue += deal.Price * deal.Volume
+			position.EntryUnits += deal.Volume
+			position.Fees += cost
+		case contracts.DealEntryOut:
+			if position == nil || position.Symbol != deal.Symbol ||
+				position.Side == deal.Side || deal.Volume > position.Quantity+position.Peak*1e-9 {
+				continue
+			}
+			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, cost, "deal_out", deal.ExecutedAt, from); done {
+				closed = append(closed, trade)
+				delete(positions, deal.PositionID)
+			}
+		case contracts.DealEntryInOut:
+			if position == nil || position.Symbol != deal.Symbol || position.Side == deal.Side ||
+				deal.Volume+position.Peak*1e-9 < position.Quantity {
+				continue
+			}
+			oldQuantity := position.Quantity
+			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, cost, "deal_inout", deal.ExecutedAt, from); done {
+				closed = append(closed, trade)
+			}
+			delete(positions, deal.PositionID)
+			remaining := deal.Volume - oldQuantity
+			if remaining > deal.Volume*1e-9 {
+				if mode.IsNetting() && hasActiveSymbolPosition(positions, deal.Symbol, deal.PositionID) {
+					continue
+				}
+				positions[deal.PositionID] = &OpenPosition{
+					PositionID: deal.PositionID, Symbol: deal.Symbol, Side: deal.Side,
+					Quantity: remaining, Peak: remaining, EntryValue: deal.Price * remaining,
+					EntryUnits: remaining, Fees: cost * remaining / deal.Volume,
+					OpenedAt: deal.ExecutedAt.Unix(), EntryReason: "deal_inout",
+				}
+			}
+		case contracts.DealEntryOutBy:
+			if mode != contracts.AccountMarginModeRetailHedging || deal.PositionByID == 0 ||
+				deal.PositionByID == deal.PositionID {
+				continue
+			}
+			other := positions[deal.PositionByID]
+			if position == nil || other == nil || position.Symbol != deal.Symbol ||
+				other.Symbol != deal.Symbol || position.Side == other.Side ||
+				deal.Volume > position.Quantity+position.Peak*1e-9 ||
+				deal.Volume > other.Quantity+other.Peak*1e-9 {
+				continue
+			}
+			halfCost := cost / 2
+			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, halfCost, "close_by", deal.ExecutedAt, from); done {
+				closed = append(closed, trade)
+				delete(positions, deal.PositionID)
+			}
+			if trade, done := closeDealPosition(other, deal.Volume, deal.Price, halfCost, "close_by", deal.ExecutedAt, from); done {
+				closed = append(closed, trade)
+				delete(positions, deal.PositionByID)
+			}
+		}
+	}
+	return closed, positions
+}
+
+func hasActiveSymbolPosition(positions map[uint64]*OpenPosition, symbol string, except uint64) bool {
+	for id, position := range positions {
+		if id != except && position != nil && position.Symbol == symbol && position.Quantity > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func closeDealPosition(position *OpenPosition, volume, price, cost float64, reason string, at, from time.Time) (Trade, bool) {
+	if position == nil || position.EntryUnits <= 0 || volume <= 0 || volume > position.Quantity+position.Peak*1e-9 {
+		return Trade{}, false
+	}
+	average := position.EntryValue / position.EntryUnits
+	sign := 1.0
+	if position.Side == contracts.OrderSideSell {
+		sign = -1
+	}
+	position.Gross += sign * (price - average) * volume
+	position.Fees += cost
+	position.ExitValue += price * volume
+	position.ExitUnits += volume
+	position.Quantity -= volume
+	if position.Quantity > position.Peak*1e-9 {
+		return Trade{}, false
+	}
+	if at.Before(from) {
+		return Trade{}, true
+	}
+	return Trade{
+		PositionID: position.PositionID, Symbol: position.Symbol, Side: position.Side,
+		Quantity: position.Peak, OpenedAt: position.OpenedAt, ClosedAt: at.Unix(),
+		Entry: average, Exit: position.ExitValue / position.ExitUnits,
+		Gross: position.Gross, Fees: position.Fees, Net: position.Gross - position.Fees,
+		EntryReason: position.EntryReason, ExitReason: reason,
+	}, true
 }
