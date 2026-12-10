@@ -76,4 +76,9 @@ jobs:
           set -euo pipefail
           go install github.com/uudashr/gocognit/cmd/gocognit@v1.2.0
           echo "Functions with cognitive complexity above 30:"
-          "$(go env GOPATH)/bin/gocognit" -over 30 ./... || true
+          mapfile -d '' gofiles < <(find . -type f -name '*.go' -not -path './.git/*' -print0)
+          if [ "${#gofiles[@]}" -eq 0 ]; then
+            echo "No Go source files found."
+            exit 1
+          fi
+          "$(go env GOPATH)/bin/gocognit" -over 30 "${gofiles[@]}"
