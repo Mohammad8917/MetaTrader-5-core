@@ -152,3 +152,26 @@ func TestHurstExponentSkipsFlatSubperiodsAndUsesLargeSampleCorrection(t *testing
 		t.Fatalf("large-sample Hurst estimate is not finite: %v", value)
 	}
 }
+
+
+func TestClassifyRejectsOutOfDomainERAndADXValues(t *testing.T) {
+	cases := []struct {
+		method regime.Method
+		value  float64
+	}{
+		{regime.MethodER, -0.01},
+		{regime.MethodER, 1.01},
+		{regime.MethodADX, -0.01},
+		{regime.MethodADX, 100.01},
+	}
+	for _, tc := range cases {
+		if got := regime.Classify(tc.method, tc.value, 0.5); got != regime.StateUnknown {
+			t.Errorf("Classify(%q, %v, 0.5) = %q, want unknown", tc.method, tc.value, got)
+		}
+	}
+	// Hurst estimates are not clamped: the estimator's finite output is
+	// classified using its configured threshold.
+	if got := regime.Classify(regime.MethodHurst, 1.05, 0.5); got != regime.StateTrend {
+		t.Fatalf("finite Hurst estimate above one = %q, want trend", got)
+	}
+}
