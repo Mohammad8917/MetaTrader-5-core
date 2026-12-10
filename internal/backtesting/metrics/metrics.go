@@ -268,7 +268,9 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				continue
 			}
 			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, cost, "deal_out", deal.ExecutedAt, from); done {
-				closed = append(closed, trade)
+				if trade.Symbol != "" {
+					closed = append(closed, trade)
+				}
 				delete(positions, deal.PositionID)
 			}
 		case contracts.DealEntryInOut:
@@ -277,7 +279,8 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				continue
 			}
 			oldQuantity := position.Quantity
-			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, cost, "deal_inout", deal.ExecutedAt, from); done {
+			oldCost := cost * oldQuantity / deal.Volume
+			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, oldCost, "deal_inout", deal.ExecutedAt, from); done && trade.Symbol != "" {
 				closed = append(closed, trade)
 			}
 			delete(positions, deal.PositionID)
@@ -307,11 +310,15 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 			}
 			halfCost := cost / 2
 			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, halfCost, "close_by", deal.ExecutedAt, from); done {
-				closed = append(closed, trade)
+				if trade.Symbol != "" {
+					closed = append(closed, trade)
+				}
 				delete(positions, deal.PositionID)
 			}
 			if trade, done := closeDealPosition(other, deal.Volume, deal.Price, halfCost, "close_by", deal.ExecutedAt, from); done {
-				closed = append(closed, trade)
+				if trade.Symbol != "" {
+					closed = append(closed, trade)
+				}
 				delete(positions, deal.PositionByID)
 			}
 		}
