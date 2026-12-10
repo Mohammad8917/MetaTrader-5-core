@@ -555,7 +555,6 @@ func TestReconstructDealsReweightsRemainingBasisAfterPartialCloseAndAdd(t *testi
 	}
 }
 
-
 func TestReconstructDealsRejectsUnpairedOrMalformedCloseByAtomically(t *testing.T) {
 	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	long := deal(1, 1701, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
