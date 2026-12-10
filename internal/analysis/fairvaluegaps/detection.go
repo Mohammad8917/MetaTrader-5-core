@@ -47,61 +47,98 @@ func Detect(candles []contracts.Candle, atr, price float64, limitPerSide int) ([
 		return []Gap{}, nil
 	}
 
+	bullish, bearish, err := collectGaps(candles, atr, price)
+	if err != nil {
+		return nil, err
+	}
+	return orderAndLimit(bullish, bearish, limitPerSide), nil
+}
+
+// collectGaps evaluates each three-candle window and keeps directions separate
+// until their independent limits have been applied.
+func collectGaps(candles []contracts.Candle, atr, price float64) ([]Gap, []Gap, error) {
 	var bullish, bearish []Gap
 	last := len(candles) - 1
+
 	for i := 2; i < len(candles); i++ {
-		first, third := candles[i-2], candles[i]
-		var direction Direction
-		var low, high float64
-		switch {
-		case third.Low > first.High:
-			direction, low, high = DirectionBullish, first.High, third.Low
-		case third.High < first.Low:
-			direction, low, high = DirectionBearish, third.High, first.Low
-		default:
+		direction, low, high, found := initialGap(candles[i-2], candles[i])
+		if !found {
 			continue
 		}
 
-		size := high - low
-		if !finite(size) || size <= 0 {
-			return nil, fmt.Errorf("gap at candle %d has invalid size", i)
+		gap, include, err := evaluateGap(candles, i, last, direction, low, high, atr, price)
+		if err != nil {
+			return nil, nil, err
 		}
-		gap := Gap{Direction: direction, Low: low, High: high}
-		filled := false
-		for _, later := range candles[i+1:] {
-			var stillOpen bool
-			gap, stillOpen = applyMitigation(gap, later.Low, later.High)
-			if !stillOpen {
-				filled = true
-				break
-			}
-		}
-		if filled {
+		if !include {
 			continue
 		}
 
-		remaining := gap.High - gap.Low
-		middle := gap.Low + remaining/2
-		sizeATR := size / atr
-		distanceATR := (middle - price) / atr
-		filledPct := (size - remaining) / size * 100
-		if !finite(remaining) || remaining <= 0 || !finite(middle) ||
-			!finite(sizeATR) || !finite(distanceATR) || !finite(filledPct) {
-			return nil, fmt.Errorf("gap at candle %d produced a non-finite measurement", i)
-		}
-		gap.Direction = direction
-		gap.Time = candles[i-1].Time.UTC()
-		gap.CandlesAgo = last - (i - 1)
-		gap.FilledPct = filledPct
-		gap.SizeATR = sizeATR
-		gap.DistanceATR = distanceATR
 		if direction == DirectionBullish {
 			bullish = append(bullish, gap)
 		} else {
 			bearish = append(bearish, gap)
 		}
 	}
+	return bullish, bearish, nil
+}
 
+// initialGap identifies a bullish or bearish gap from the first and third
+// candles of a three-candle pattern.
+func initialGap(first, third contracts.Candle) (Direction, float64, float64, bool) {
+	switch {
+	case third.Low > first.High:
+		return DirectionBullish, first.High, third.Low, true
+	case third.High < first.Low:
+		return DirectionBearish, third.High, first.Low, true
+	default:
+		return "", 0, 0, false
+	}
+}
+
+// evaluateGap validates the original size, applies later-candle mitigation,
+// and calculates the measurements for one detected gap.
+func evaluateGap(
+	candles []contracts.Candle,
+	index, last int,
+	direction Direction,
+	low, high, atr, price float64,
+) (Gap, bool, error) {
+	size := high - low
+	if !finite(size) || size <= 0 {
+		return Gap{}, false, fmt.Errorf("gap at candle %d has invalid size", index)
+	}
+
+	gap := Gap{Direction: direction, Low: low, High: high}
+	for _, later := range candles[index+1:] {
+		var stillOpen bool
+		gap, stillOpen = applyMitigation(gap, later.Low, later.High)
+		if !stillOpen {
+			return Gap{}, false, nil
+		}
+	}
+
+	remaining := gap.High - gap.Low
+	middle := gap.Low + remaining/2
+	sizeATR := size / atr
+	distanceATR := (middle - price) / atr
+	filledPct := (size - remaining) / size * 100
+	if !finite(remaining) || remaining <= 0 || !finite(middle) ||
+		!finite(sizeATR) || !finite(distanceATR) || !finite(filledPct) {
+		return Gap{}, false, fmt.Errorf("gap at candle %d produced a non-finite measurement", index)
+	}
+
+	gap.Time = candles[index-1].Time.UTC()
+	gap.CandlesAgo = last - (index - 1)
+	gap.FilledPct = filledPct
+	gap.SizeATR = sizeATR
+	gap.DistanceATR = distanceATR
+	return gap, true, nil
+}
+
+// orderAndLimit sorts each direction independently, applies its limit, then
+// stably orders the combined result by absolute distance from price.
+func orderAndLimit(bullish, bearish []Gap, limitPerSide int) []Gap {
 	sortNearest(bullish)
 	sortNearest(bearish)
 	if len(bullish) > limitPerSide {
@@ -110,11 +147,12 @@ func Detect(candles []contracts.Candle, atr, price float64, limitPerSide int) ([
 	if len(bearish) > limitPerSide {
 		bearish = bearish[:limitPerSide]
 	}
+
 	result := append(bullish, bearish...)
 	sort.SliceStable(result, func(i, j int) bool {
 		return math.Abs(result[i].DistanceATR) < math.Abs(result[j].DistanceATR)
 	})
-	return result, nil
+	return result
 }
 
 func sortNearest(gaps []Gap) {
