@@ -374,7 +374,11 @@ func findCloseByPair(deals []contracts.Deal, index int) int {
 	}
 	match := -1
 	for candidateIndex, candidate := range deals {
-		if candidateIndex == index || candidate.Entry != contracts.DealEntryOutBy ||
+		sameExecution := candidate.ExecutedAt.Equal(deal.ExecutedAt)
+		if candidate.OrderTicket != 0 && deal.OrderTicket != 0 {
+			sameExecution = candidate.OrderTicket == deal.OrderTicket
+		}
+		if candidateIndex == index || !sameExecution || candidate.Entry != contracts.DealEntryOutBy ||
 			candidate.PositionID != deal.PositionByID || candidate.PositionByID != deal.PositionID ||
 			candidate.Symbol != deal.Symbol || candidate.Side == deal.Side ||
 			!finite(candidate.Volume) || math.Abs(candidate.Volume-deal.Volume) > math.Max(candidate.Volume, deal.Volume)*1e-9 {
