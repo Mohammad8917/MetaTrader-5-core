@@ -100,7 +100,6 @@ func TestDMIRejectsOverflowedTrueRangeSeed(t *testing.T) {
 	}
 }
 
-
 func TestDMIComputesLargeFiniteDirectionalRatiosWithoutIntermediateOverflow(t *testing.T) {
 	high := []float64{1.1e307, 1.4e307}
 	low := []float64{0, 0}
