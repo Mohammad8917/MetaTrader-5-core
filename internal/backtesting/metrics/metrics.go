@@ -305,9 +305,10 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				continue
 			}
 			oldQuantity := position.Quantity
-			oldCost := cost * (oldQuantity / deal.Volume)
 			remaining := deal.Volume - oldQuantity
-			remainingCost := cost * (remaining / deal.Volume)
+			tradeCosts := deal.Commission + deal.Fee
+			oldCost := tradeCosts*(oldQuantity/deal.Volume) - deal.Swap
+			remainingCost := tradeCosts * (remaining / deal.Volume)
 			remainingValue := deal.Price * remaining
 			if !finite(oldCost) || !finite(remainingCost) || !finite(remainingValue) {
 				continue
