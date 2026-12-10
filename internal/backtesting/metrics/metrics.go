@@ -124,60 +124,97 @@ func ReconstructTrades(orders []contracts.Order, from time.Time, ownExitReasons 
 	positions := make(map[string]*OpenPosition)
 	var closed []Trade
 	for _, order := range sorted {
-		if order.Status != contracts.OrderStatusFilled ||
-			(order.Side != contracts.OrderSideBuy && order.Side != contracts.OrderSideSell) ||
-			order.Symbol == "" ||
-			!finite(order.Quantity) || !finite(order.Price) || !finite(order.Fee) ||
-			order.Quantity <= 0 || order.Price <= 0 {
-			continue
+		if trade, ok := applyLegacyOrder(positions, order, from, ownExitReasons); ok {
+			closed = append(closed, trade)
 		}
-		remaining := order.Quantity
-		feePerUnit := order.Fee / order.Quantity
-		position := positions[order.Symbol]
-		if position != nil && position.Side != order.Side {
-			units := math.Min(remaining, position.Quantity)
-			average := position.EntryValue / position.EntryUnits
-			sign := 1.0
-			if position.Side == contracts.OrderSideSell {
-				sign = -1
-			}
-			position.Gross += sign * (order.Price - average) * units
-			position.Fees += feePerUnit * units
-			position.ExitValue += order.Price * units
-			position.ExitUnits += units
-			position.Quantity -= units
-			remaining -= units
-			if position.Quantity <= position.Peak*1e-9 {
-				if !order.UpdatedAt.Before(from) {
-					closed = append(closed, Trade{
-						Symbol: order.Symbol, Side: position.Side, Quantity: position.Peak,
-						OpenedAt: position.OpenedAt, ClosedAt: order.UpdatedAt.Unix(),
-						Entry: average, Exit: position.ExitValue / position.ExitUnits,
-						Gross: position.Gross, Fees: position.Fees, Net: position.Gross - position.Fees,
-						EntryReason: position.EntryReason, ExitReason: ExitReason(order, ownExitReasons),
-					})
-				}
-				delete(positions, order.Symbol)
-				position = nil
-			}
-		}
-		if remaining <= order.Quantity*1e-9 {
-			continue
-		}
-		if position == nil {
-			position = &OpenPosition{
-				Symbol: order.Symbol, Side: order.Side, OpenedAt: order.UpdatedAt.Unix(),
-				EntryReason: EntryReason(order),
-			}
-			positions[order.Symbol] = position
-		}
-		position.Quantity += remaining
-		position.Peak = math.Max(position.Peak, position.Quantity)
-		position.EntryValue += order.Price * remaining
-		position.EntryUnits += remaining
-		position.Fees += feePerUnit * remaining
 	}
 	return closed, positions
+}
+
+func applyLegacyOrder(
+	positions map[string]*OpenPosition,
+	order contracts.Order,
+	from time.Time,
+	ownExitReasons map[int64]string,
+) (Trade, bool) {
+	if !validLegacyOrder(order) {
+		return Trade{}, false
+	}
+	remaining := order.Quantity
+	position := positions[order.Symbol]
+	var closed Trade
+	if position != nil && position.Side != order.Side {
+		var fullyClosed bool
+		remaining, closed, fullyClosed = reduceLegacyPosition(
+			position, order, remaining, from, ownExitReasons,
+		)
+		if fullyClosed {
+			delete(positions, order.Symbol)
+			position = nil
+		}
+	}
+	if remaining <= order.Quantity*1e-9 {
+		return closed, closed.Symbol != ""
+	}
+	if position == nil {
+		position = &OpenPosition{
+			Symbol: order.Symbol, Side: order.Side, OpenedAt: order.UpdatedAt.Unix(),
+			EntryReason: EntryReason(order),
+		}
+		positions[order.Symbol] = position
+	}
+	addLegacyEntry(position, order, remaining)
+	return closed, closed.Symbol != ""
+}
+
+func validLegacyOrder(order contracts.Order) bool {
+	return order.Status == contracts.OrderStatusFilled &&
+		(order.Side == contracts.OrderSideBuy || order.Side == contracts.OrderSideSell) &&
+		order.Symbol != "" &&
+		finite(order.Quantity) && finite(order.Price) && finite(order.Fee) &&
+		order.Quantity > 0 && order.Price > 0
+}
+
+func reduceLegacyPosition(
+	position *OpenPosition,
+	order contracts.Order,
+	remaining float64,
+	from time.Time,
+	ownExitReasons map[int64]string,
+) (float64, Trade, bool) {
+	units := math.Min(remaining, position.Quantity)
+	average := position.EntryValue / position.EntryUnits
+	sign := 1.0
+	if position.Side == contracts.OrderSideSell {
+		sign = -1
+	}
+	position.Gross += sign * (order.Price - average) * units
+	position.Fees += (order.Fee / order.Quantity) * units
+	position.ExitValue += order.Price * units
+	position.ExitUnits += units
+	position.Quantity -= units
+	remaining -= units
+	if !(position.Quantity <= position.Peak*1e-9) {
+		return remaining, Trade{}, false
+	}
+	if order.UpdatedAt.Before(from) {
+		return remaining, Trade{}, true
+	}
+	return remaining, Trade{
+		Symbol: order.Symbol, Side: position.Side, Quantity: position.Peak,
+		OpenedAt: position.OpenedAt, ClosedAt: order.UpdatedAt.Unix(),
+		Entry: average, Exit: position.ExitValue / position.ExitUnits,
+		Gross: position.Gross, Fees: position.Fees, Net: position.Gross - position.Fees,
+		EntryReason: position.EntryReason, ExitReason: ExitReason(order, ownExitReasons),
+	}, true
+}
+
+func addLegacyEntry(position *OpenPosition, order contracts.Order, remaining float64) {
+	position.Quantity += remaining
+	position.Peak = math.Max(position.Peak, position.Quantity)
+	position.EntryValue += order.Price * remaining
+	position.EntryUnits += remaining
+	position.Fees += (order.Fee / order.Quantity) * remaining
 }
 
 // DownsampleEquity keeps at most MaxEquityPoints observations evenly spaced,
