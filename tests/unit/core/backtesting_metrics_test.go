@@ -625,14 +625,14 @@ func TestReconstructDealsPairsRepeatedCloseByExecutionsByOrderTicket(t *testing.
 	longFirst.OrderTicket = 2001
 	longFirst.PositionByID = 1902
 	longFirst.Profit = 2
-	shortFirst := deal(4, 1902, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 100, start.Add(time.Minute))
+	shortFirst := deal(4, 1902, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 100, start.Add(time.Minute+time.Second))
 	shortFirst.OrderTicket = 2001
 	shortFirst.PositionByID = 1901
 	longSecond := deal(5, 1901, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 111, start.Add(2*time.Minute))
 	longSecond.OrderTicket = 2002
 	longSecond.PositionByID = 1902
 	longSecond.Profit = 3
-	shortSecond := deal(6, 1902, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 99, start.Add(2*time.Minute))
+	shortSecond := deal(6, 1902, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 99, start.Add(2*time.Minute+time.Second))
 	shortSecond.OrderTicket = 2002
 	shortSecond.PositionByID = 1901
 
