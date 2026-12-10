@@ -210,8 +210,12 @@ func TestAccountMarginModesMapToNettingAndHedging(t *testing.T) {
 }
 
 func deal(ticket, positionID uint64, side contracts.OrderSide, entry contracts.DealEntry, volume, price float64, at time.Time) contracts.Deal {
+	dealType := contracts.DealTypeSell
+	if side == contracts.OrderSideBuy {
+		dealType = contracts.DealTypeBuy
+	}
 	return contracts.Deal{
-		Ticket: ticket, PositionID: positionID, Symbol: "EURUSD",
+		Ticket: ticket, PositionID: positionID, Type: dealType, Symbol: "EURUSD",
 		Side: side, Entry: entry, Volume: volume, Price: price, ExecutedAt: at,
 	}
 }
