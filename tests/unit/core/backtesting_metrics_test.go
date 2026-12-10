@@ -482,3 +482,21 @@ func TestReconstructDealsPreservesBrokerExitReasons(t *testing.T) {
 		})
 	}
 }
+
+
+func TestReconstructDealsReweightsRemainingBasisAfterPartialCloseAndAdd(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		deal(1, 1501, contracts.OrderSideBuy, contracts.DealEntryIn, 2, 100, start),
+		deal(2, 1501, contracts.OrderSideSell, contracts.DealEntryOut, 0.5, 110, start.Add(time.Minute)),
+		deal(3, 1501, contracts.OrderSideBuy, contracts.DealEntryIn, 0.5, 120, start.Add(2*time.Minute)),
+		deal(4, 1501, contracts.OrderSideSell, contracts.DealEntryOut, 2, 130, start.Add(3*time.Minute)),
+	}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 {
+		t.Fatalf("partial close/add result trades=%#v open=%#v", trades, open)
+	}
+	got := trades[0]
+	if got.Quantity != 2 || got.Entry != 104 || got.Exit != 126 || got.Gross != 55 {
+		t.Fatalf("trade cost basis after add = %#v", got)
+	}
+}
