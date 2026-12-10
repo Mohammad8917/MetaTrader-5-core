@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/levels"
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/swings"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/levels"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/swings"
 )
 
 func TestDetectMatchesSourceSupportResistanceFixture(t *testing.T) {

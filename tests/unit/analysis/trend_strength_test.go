@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/trend"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend"
 )
 
 func TestDMIMatchesSourceSteadyUptrendFixture(t *testing.T) {

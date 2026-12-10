@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/telegram/notifications"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/telegram/notifications"
 )
 
 func TestProfitSummaryMatchesSourceProfitFixtures(t *testing.T) {

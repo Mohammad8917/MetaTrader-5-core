@@ -8,9 +8,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/structure"
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/swings"
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/structure"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/swings"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 // Direction identifies the side supported or resisted by an order block.

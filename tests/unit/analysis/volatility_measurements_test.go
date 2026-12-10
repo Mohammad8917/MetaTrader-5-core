@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/volatility"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/volatility"
 )
 
 func TestTrueRangeHandlesFirstBarAndPreviousClose(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/swings"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/swings"
 )
 
 const levelToleranceATR = 0.3

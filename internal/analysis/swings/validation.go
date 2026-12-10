@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 // ValidateCandles rejects malformed OHLC data before it enters a price

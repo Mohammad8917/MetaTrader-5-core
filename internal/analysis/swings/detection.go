@@ -3,7 +3,7 @@ package swings
 import (
 	"fmt"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 // Swing identifies a confirmed local high or low. Index refers to the

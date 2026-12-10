@@ -1,6 +1,6 @@
 package orderblocks
 
-import "github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+import "github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 
 // lifecycle reports whether any candle trades back into the block and whether
 // a later candle closes through its invalidation boundary.

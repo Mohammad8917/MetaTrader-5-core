@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 const recentRangeCandles = 20

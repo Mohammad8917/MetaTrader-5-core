@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/telegram/authorization"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/telegram/authorization"
 )
 
 func TestAccessControlCopiesAndAtomicallyReplacesAllowlist(t *testing.T) {

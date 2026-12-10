@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 // Shape contains normalized candle geometry and recognized price-action

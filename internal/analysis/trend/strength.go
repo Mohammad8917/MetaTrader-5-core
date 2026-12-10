@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/volatility"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/volatility"
 )
 
 // DMI returns Wilder's positive directional indicator, negative directional

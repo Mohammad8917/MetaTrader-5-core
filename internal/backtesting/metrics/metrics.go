@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 const MaxEquityPoints = 2000

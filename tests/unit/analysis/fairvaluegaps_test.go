@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/fairvaluegaps"
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/fairvaluegaps"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 func fvgCandle(open, high, low, close float64, index int) contracts.Candle {

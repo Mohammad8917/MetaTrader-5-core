@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/chart/drawings"
-	"github.com/Mohammad8917/MetaTrader-5/internal/chart/validation"
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/chart/drawings"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/chart/validation"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 func drawingContext() validation.DrawingContext {

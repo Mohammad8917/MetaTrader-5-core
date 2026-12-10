@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/structure"
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/structure"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 func structureCandle(open, high, low, close float64, index int) contracts.Candle {

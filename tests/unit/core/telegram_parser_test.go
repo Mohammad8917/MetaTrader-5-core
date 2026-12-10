@@ -3,7 +3,7 @@ package core_test
 import (
 	"testing"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/telegram/commands"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/telegram/commands"
 )
 
 func TestReanalysisTargetMatchesSourceCases(t *testing.T) {

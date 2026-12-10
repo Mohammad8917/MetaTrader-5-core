@@ -3,8 +3,8 @@ package liquidity
 import (
 	"fmt"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/swings"
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/swings"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 func validateCandles(candles []contracts.Candle) error {

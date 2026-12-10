@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/execution/protection"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/execution/protection"
 )
 
 func TestProtectiveAndAwayRoundingMatchSourceFixtures(t *testing.T) {

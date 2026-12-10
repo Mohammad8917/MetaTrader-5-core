@@ -1,6 +1,6 @@
 package orderblocks
 
-import "github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+import "github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 
 // invalidatedOne reports a close beyond the far edge of the block. A wick
 // through the boundary alone does not invalidate it.

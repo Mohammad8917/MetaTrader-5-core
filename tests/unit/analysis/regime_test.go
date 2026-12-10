@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/regime"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/regime"
 )
 
 func TestClassifyPreservesSourceThresholdBoundaries(t *testing.T) {

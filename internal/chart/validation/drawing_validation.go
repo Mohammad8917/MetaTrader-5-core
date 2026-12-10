@@ -7,8 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/chart/drawings"
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/chart/drawings"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 const (

@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/analysis/candles"
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/candles"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 func patternCandle(open, high, low, close float64) contracts.Candle {

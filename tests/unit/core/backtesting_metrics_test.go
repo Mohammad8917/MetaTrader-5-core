@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/backtesting/metrics"
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/backtesting/metrics"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 func fill(id int64, side contracts.OrderSide, kind contracts.OrderType, quantity, price, fee float64, at time.Time) contracts.Order {

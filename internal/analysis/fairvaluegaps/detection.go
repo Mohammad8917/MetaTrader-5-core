@@ -8,7 +8,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/Mohammad8917/MetaTrader-5/internal/contracts"
+	"github.com/Mohammad8917/MetaTrader-5-core/internal/contracts"
 )
 
 // Direction identifies the direction of the displacement that created a gap.
