@@ -1,0 +1,27 @@
+# Reviewed defensive blocks that cannot be reached through valid public inputs.
+# Keep entries exact: a line change requires a fresh proof and review.
+#
+# DMI: +DM/-DM are bounded by TrueRange; their Wilder seeds cannot overflow
+# after the TrueRange average has succeeded.
+github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend/strength.go:50.16,52.3 1
+github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend/strength.go:54.16,56.3 1
+#
+# DMI: both directional averages are bounded by average true range, so the
+# finite check cannot fail for validated finite OHLC inputs.
+github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend/strength.go:66.47,68.5 1
+#
+# DMI: DX is finite and bounded after the directional indicators are validated;
+# a positive smoothing length is already enforced at function entry.
+github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend/strength.go:78.16,80.3 1
+#
+# Hurst: the final non-finite guard protects against accumulator overflow that
+# cannot be produced by feasible slices of finite positive float64 prices.
+github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/regime/classification.go:151.20,153.3 1
+#
+# Netting INOUT: ReconstructDeals maintains at most one active position per
+# symbol; this second-position guard is defensive against invariant corruption.
+github.com/Mohammad8917/MetaTrader-5-core/internal/backtesting/metrics/metrics.go:338.70,339.13 1
+#
+# closeDealPosition: validDealClose immediately above validates the same exit
+# and net finiteness expressions, making this second guard unreachable.
+github.com/Mohammad8917/MetaTrader-5-core/internal/backtesting/metrics/metrics.go:500.35,502.3 1
