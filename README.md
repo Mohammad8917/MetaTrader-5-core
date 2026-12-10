@@ -731,3 +731,28 @@ The project must populate its approved target tree through a **one-source-at-a-t
 8. **Meaning of 100% confirmation:** A `VERIFIED` result means 100% of the explicitly defined and tested acceptance criteria for that individual file/capability have been demonstrated with evidence. It does not imply that the entire product or every MT5 feature is complete. Never issue a 100% confirmation where any required criterion remains untested, unresolved, or unsupported.
 
 The current source repository remains the sole active source until its closure report is complete. This sequencing rule is mandatory and does not authorize merging a transfer branch or changing the approved directory tree.
+
+
+## Mandatory Pre-Transfer Audit and No-Defect Transfer Gate
+
+This rule is mandatory and governs every candidate from the currently authorized source repository before any code is transferred into the destination repository.
+
+**No code may be transferred until its source implementation has been fully audited and its defects, omissions, dependencies, limitations, and compatibility have been resolved or explicitly dispositioned.** A candidate with an unresolved defect or an unproven required behavior must not be copied, adapted, rewritten into the destination, or represented as accepted.
+
+1. **Audit the source first:** Inspect the actual source code, complete relevant call paths, dependencies, tests, failure handling, lifecycle behavior, limitations, and runtime behavior for each candidate. Do not infer completeness from names, documentation, examples, or test counts.
+2. **Determine source completeness:** Establish whether the source implements the entire behavior required by the candidate responsibility or only a subset. Identify missing behavior, defects, unsafe assumptions, mock-only paths, simulations, placeholders, and untested conditions.
+3. **Check destination compatibility before transfer:** Compare the source behavior and contracts with the exact approved destination path, target architecture, language, interfaces, dependencies, security rules, and ownership boundaries. Do not transfer first and defer compatibility review until afterward.
+4. **Resolve or reject before transfer:** Every identified source defect, omission, ambiguity, and incompatibility must receive an explicit evidence-backed disposition before transfer. A defective candidate is not eligible merely because its defects could be fixed later in the destination. If the source is incomplete or defective, reject it for transfer until the source issue is resolved and re-audited.
+5. **Transfer only fully eligible candidates:** Only a source implementation whose required scope is complete and evidenced, whose findings are resolved, and whose destination compatibility is established may proceed to the authorized COPY, ADAPT, or REWRITE process. The destination must still pass its independent acceptance and integration tests after transfer.
+6. **No substitutes or tree filling:** Do not transfer tutorial code, fake or mock-only implementations, simulations presented as real behavior, stubs, placeholders, incomplete fragments, or overlapping code with no distinct responsibility. Never add code merely to populate an approved path. If no eligible source exists, record NONE with the evidence and rationale.
+7. **Final confirmation is evidence-based:** Do not mark a candidate complete or 100% verified unless every explicitly required source and destination acceptance criterion for that candidate has been demonstrated. Missing tests, unresolved findings, or unproven runtime behavior prohibit confirmation.
+
+| Candidate condition | Required decision |
+| --- | --- |
+| Source is complete and evidenced; destination is compatible | Eligible for transfer, subject to independent destination verification |
+| Source is incomplete or has an unresolved defect | Reject transfer; resolve and re-audit the source first |
+| Source is complete but destination is incompatible | Stop; do not transfer until a compliant approach is established |
+| Tests or behavioral evidence are insufficient | Verification prohibited; do not transfer as an accepted implementation |
+| No suitable implementation exists in the source | Record NONE with evidence and rationale |
+
+**Absolute rule: transfer is prohibited until full audit, defect disposition, source completeness, and destination compatibility have all been established.** No unresolved or defective code is to be transferred. This gate does not authorize changes to the approved directory tree, introduction of another source repository before current-source closure, or merging any pull request.
