@@ -54,6 +54,7 @@ const (
 	OrderStatusRequestCancel   OrderStatus = "REQUEST_CANCEL"
 	OrderStatusPlaced          OrderStatus = "PLACED"
 	OrderStatusPartiallyFilled OrderStatus = "PARTIALLY_FILLED"
+	OrderStatusPendingCancel   OrderStatus = "PENDING_CANCEL"
 	OrderStatusFilled          OrderStatus = "FILLED"
 	OrderStatusCanceled        OrderStatus = "CANCELED"
 	OrderStatusRejected        OrderStatus = "REJECTED"
