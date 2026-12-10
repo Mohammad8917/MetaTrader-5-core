@@ -276,57 +276,94 @@ func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, 
 				continue
 			}
 		case contracts.DealEntryOut:
-			if position == nil || position.Symbol != deal.Symbol ||
-				position.Side == deal.Side || deal.Volume > position.Quantity+position.Peak*1e-9 {
-				continue
-			}
-			if !validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) {
-				continue
-			}
-			if trade, done := closeDealPosition(position, deal.Volume, deal.Price, deal.Profit, cost, dealExitReason(deal.Reason, "deal_out"), deal.ExecutedAt, from); done {
+			trade, done := applyDealEntryOut(position, deal, cost, from)
+			if done {
 				if trade.Symbol != "" {
 					closed = append(closed, trade)
 				}
 				delete(positions, deal.PositionID)
 			}
 		case contracts.DealEntryInOut:
-			if !mode.IsNetting() || position == nil || position.Symbol != deal.Symbol || position.Side == deal.Side ||
-				deal.Volume <= position.Quantity+position.Peak*1e-9 {
+			trade, accepted := applyDealEntryInOut(mode, positions, position, deal, from)
+			if !accepted {
 				continue
 			}
-			oldQuantity := position.Quantity
-			remaining := deal.Volume - oldQuantity
-			tradeCosts := deal.Commission + deal.Fee
-			oldCost := tradeCosts*(oldQuantity/deal.Volume) - deal.Swap
-			remainingCost := tradeCosts * (remaining / deal.Volume)
-			remainingValue := deal.Price * remaining
-			if !finite(oldCost) || !finite(remainingCost) || !finite(remainingValue) {
-				continue
-			}
-			if remaining > deal.Volume*1e-9 && mode.IsNetting() &&
-				hasActiveSymbolPosition(positions, deal.Symbol, deal.PositionID) {
-				continue
-			}
-			if !validDealClose(position, oldQuantity, deal.Price, deal.Profit, oldCost) {
-				continue
-			}
-			if trade, done := closeDealPosition(position, oldQuantity, deal.Price, deal.Profit, oldCost, dealExitReason(deal.Reason, "deal_inout"), deal.ExecutedAt, from); done && trade.Symbol != "" {
+			if trade.Symbol != "" {
 				closed = append(closed, trade)
 			}
-			delete(positions, deal.PositionID)
-			if remaining > deal.Volume*1e-9 {
-				positions[deal.PositionID] = &OpenPosition{
-					PositionID: deal.PositionID, Symbol: deal.Symbol, Side: deal.Side,
-					Quantity: remaining, Peak: remaining, EntryValue: remainingValue,
-					EntryUnits: remaining, RemainingEntryValue: remainingValue,
-					RemainingEntryUnits: remaining, Fees: remainingCost,
-					OpenedAt: deal.ExecutedAt.Unix(), EntryReason: "deal_inout",
-				}
-			}
-
 		}
 	}
 	return closed, positions
+}
+
+
+// applyDealEntryOut applies one reduction deal without changing state when it
+// is invalid. The bool reports whether the position was fully closed.
+func applyDealEntryOut(
+	position *OpenPosition,
+	deal contracts.Deal,
+	cost float64,
+	from time.Time,
+) (Trade, bool) {
+	if position == nil || position.Symbol != deal.Symbol ||
+		position.Side == deal.Side || deal.Volume > position.Quantity+position.Peak*1e-9 {
+		return Trade{}, false
+	}
+	if !validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) {
+		return Trade{}, false
+	}
+	return closeDealPosition(
+		position, deal.Volume, deal.Price, deal.Profit, cost,
+		dealExitReason(deal.Reason, "deal_out"), deal.ExecutedAt, from,
+	)
+}
+
+// applyDealEntryInOut applies a netting reversal atomically. All calculations
+// and validations complete before the old position is mutated or replaced.
+func applyDealEntryInOut(
+	mode contracts.AccountMarginMode,
+	positions map[uint64]*OpenPosition,
+	position *OpenPosition,
+	deal contracts.Deal,
+	from time.Time,
+) (Trade, bool) {
+	if !mode.IsNetting() || position == nil || position.Symbol != deal.Symbol ||
+		position.Side == deal.Side || deal.Volume <= position.Quantity+position.Peak*1e-9 {
+		return Trade{}, false
+	}
+	oldQuantity := position.Quantity
+	remaining := deal.Volume - oldQuantity
+	tradeCosts := deal.Commission + deal.Fee
+	oldCost := tradeCosts*(oldQuantity/deal.Volume) - deal.Swap
+	remainingCost := tradeCosts * (remaining / deal.Volume)
+	remainingValue := deal.Price * remaining
+	if !finite(oldCost) || !finite(remainingCost) || !finite(remainingValue) {
+		return Trade{}, false
+	}
+	if remaining > deal.Volume*1e-9 && hasActiveSymbolPosition(positions, deal.Symbol, deal.PositionID) {
+		return Trade{}, false
+	}
+	if !validDealClose(position, oldQuantity, deal.Price, deal.Profit, oldCost) {
+		return Trade{}, false
+	}
+	trade, done := closeDealPosition(
+		position, oldQuantity, deal.Price, deal.Profit, oldCost,
+		dealExitReason(deal.Reason, "deal_inout"), deal.ExecutedAt, from,
+	)
+	if !done {
+		return Trade{}, false
+	}
+	delete(positions, deal.PositionID)
+	if remaining > deal.Volume*1e-9 {
+		positions[deal.PositionID] = &OpenPosition{
+			PositionID: deal.PositionID, Symbol: deal.Symbol, Side: deal.Side,
+			Quantity: remaining, Peak: remaining, EntryValue: remainingValue,
+			EntryUnits: remaining, RemainingEntryValue: remainingValue,
+			RemainingEntryUnits: remaining, Fees: remainingCost,
+			OpenedAt: deal.ExecutedAt.Unix(), EntryReason: "deal_inout",
+		}
+	}
+	return trade, true
 }
 
 // applyDealEntryIn applies one entry deal to its position.
