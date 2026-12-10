@@ -554,3 +554,33 @@ func TestReconstructDealsReweightsRemainingBasisAfterPartialCloseAndAdd(t *testi
 		t.Fatalf("trade cost basis after add = %#v", got)
 	}
 }
+
+
+func TestReconstructDealsRejectsUnpairedOrMalformedCloseByAtomically(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	long := deal(1, 1701, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	short := deal(2, 1702, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
+
+	unpaired := deal(3, 1701, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	unpaired.PositionByID = 1702
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{long, short, unpaired}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 || open[1701] == nil || open[1702] == nil {
+		t.Fatalf("unpaired close-by mutated positions: trades=%#v open=%#v", trades, open)
+	}
+
+	badFirst := deal(3, 1701, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	badFirst.PositionByID = 1702
+	badSecond := deal(4, 1702, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	badSecond.PositionByID = 9999
+	trades, open = metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{long, short, badFirst, badSecond}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 || open[1701] == nil || open[1702] == nil {
+		t.Fatalf("non-reciprocal close-by mutated positions: trades=%#v open=%#v", trades, open)
+	}
+
+	badSecond = deal(4, 1702, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, math.NaN(), start.Add(time.Minute))
+	badSecond.PositionByID = 1701
+	trades, open = metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{long, short, badFirst, badSecond}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 || open[1701] == nil || open[1702] == nil {
+		t.Fatalf("malformed close-by leg mutated paired position: trades=%#v open=%#v", trades, open)
+	}
+}
