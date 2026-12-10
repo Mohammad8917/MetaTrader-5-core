@@ -201,3 +201,100 @@ func TestAccountMarginModesMapToNettingAndHedging(t *testing.T) {
 		}
 	}
 }
+
+
+func deal(ticket, positionID uint64, side contracts.OrderSide, entry contracts.DealEntry, volume, price float64, at time.Time) contracts.Deal {
+	return contracts.Deal{
+		Ticket: ticket, PositionID: positionID, Symbol: "EURUSD",
+		Side: side, Entry: entry, Volume: volume, Price: price, ExecutedAt: at,
+	}
+}
+
+func TestReconstructDealsSupportsIndependentHedgingPositions(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	deals := []contracts.Deal{
+		deal(1, 101, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		deal(2, 202, contracts.OrderSideSell, contracts.DealEntryIn, 2, 110, start.Add(time.Minute)),
+		deal(3, 101, contracts.OrderSideSell, contracts.DealEntryOut, 1, 105, start.Add(2*time.Minute)),
+	}
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, deals, time.Time{})
+	if len(trades) != 1 || len(open) != 1 {
+		t.Fatalf("trades=%#v open=%#v", trades, open)
+	}
+	if trades[0].PositionID != 101 || trades[0].Side != contracts.OrderSideBuy || trades[0].Gross != 5 {
+		t.Fatalf("closed hedging position = %#v", trades[0])
+	}
+	short := open[202]
+	if short == nil || short.Side != contracts.OrderSideSell || short.Quantity != 2 {
+		t.Fatalf("independent short position = %#v", short)
+	}
+}
+
+func TestReconstructDealsSplitsNettingReversalWithStablePositionID(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	deals := []contracts.Deal{
+		deal(1, 77, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		deal(2, 77, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 110, start.Add(time.Minute)),
+		deal(3, 77, contracts.OrderSideBuy, contracts.DealEntryOut, 1, 100, start.Add(2*time.Minute)),
+	}
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, deals, time.Time{})
+	if len(trades) != 2 || len(open) != 0 {
+		t.Fatalf("trades=%#v open=%#v", trades, open)
+	}
+	if trades[0].PositionID != 77 || trades[0].Side != contracts.OrderSideBuy || trades[0].Gross != 10 {
+		t.Fatalf("pre-reversal segment = %#v", trades[0])
+	}
+	if trades[1].PositionID != 77 || trades[1].Side != contracts.OrderSideSell || trades[1].Gross != 10 {
+		t.Fatalf("post-reversal segment = %#v", trades[1])
+	}
+}
+
+func TestReconstructDealsSupportsHedgingCloseBy(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	closeBy := deal(3, 10, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	closeBy.PositionByID = 20
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{
+		deal(1, 10, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start),
+		deal(2, 20, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start),
+		closeBy,
+	}, time.Time{})
+	if len(trades) != 2 || len(open) != 0 {
+		t.Fatalf("close-by trades=%#v open=%#v", trades, open)
+	}
+	for _, trade := range trades {
+		if trade.ExitReason != "close_by" || trade.Gross != 5 {
+			t.Errorf("close-by trade = %#v", trade)
+		}
+	}
+}
+
+func TestReconstructDealsEnforcesNettingAndAccountsForDealCosts(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	entry := deal(1, 1, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	entry.Commission = 1
+	entry.Fee = 0.5
+	entry.Swap = 0.25
+	conflicting := deal(2, 2, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start.Add(time.Minute))
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeExchange, []contracts.Deal{
+		entry, conflicting,
+	}, time.Time{})
+	if len(trades) != 0 || len(open) != 1 || open[1] == nil || open[2] != nil {
+		t.Fatalf("netting positions=%#v trades=%#v", open, trades)
+	}
+	if math.Abs(open[1].Fees-1.25) > 1e-12 {
+		t.Fatalf("net deal costs = %v, want 1.25", open[1].Fees)
+	}
+}
+
+func TestReconstructDealsRejectsInvalidModeAndMalformedDeals(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	bad := deal(1, 0, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginMode("UNKNOWN"), []contracts.Deal{bad}, time.Time{})
+	if len(trades) != 0 || len(open) != 0 {
+		t.Fatalf("invalid mode result = %#v %#v", trades, open)
+	}
+	trades, open = metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{bad}, time.Time{})
+	if len(trades) != 0 || len(open) != 0 {
+		t.Fatalf("malformed deal result = %#v %#v", trades, open)
+	}
+}
