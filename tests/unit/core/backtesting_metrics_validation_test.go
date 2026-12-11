@@ -365,3 +365,53 @@ func TestReconstructDealsValidatedRejectsCloseByPairWithEmptyDealTypeAtomically(
 		t.Fatalf("invalid close-by history returned partial state: trades=%#v open=%#v", trades, open)
 	}
 }
+
+func TestReconstructDealsValidatedRejectsInvalidPairedCloseByDealAtomically(t *testing.T) {
+	at := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name   string
+		mutate func(*contracts.Deal)
+	}{
+		{
+			name: "known non-trading type",
+			mutate: func(d *contracts.Deal) {
+				d.Type = contracts.DealTypeBalance
+			},
+		},
+		{
+			name: "side and trading type mismatch",
+			mutate: func(d *contracts.Deal) {
+				d.Type = contracts.DealTypeSell
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			long := deal(501, 3401, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
+			short := deal(502, 3402, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, at)
+			first := deal(503, 3401, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
+			first.PositionByID, first.OrderTicket = 3402, 9910
+			second := deal(504, 3402, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
+			second.PositionByID, second.OrderTicket = 3401, 9910
+			tc.mutate(&second)
+
+			trades, open, err := metrics.ReconstructDealsValidated(
+				contracts.AccountMarginModeRetailHedging,
+				[]contracts.Deal{long, short, first, second},
+				time.Time{},
+			)
+			if !errors.Is(err, metrics.ErrRejectedDeal) {
+				t.Fatalf("invalid paired close-by deal error = %v, want ErrRejectedDeal", err)
+			}
+			var rejection *metrics.DealReconstructionError
+			if !errors.As(err, &rejection) || rejection.Index != 3 ||
+				rejection.Ticket != 504 || rejection.Entry != contracts.DealEntryOutBy {
+				t.Fatalf("paired close-by rejection = %#v, want input index 3 and ticket 504", rejection)
+			}
+			if trades != nil || len(open) != 0 {
+				t.Fatalf("invalid close-by history returned partial state: trades=%#v open=%#v", trades, open)
+			}
+		})
+	}
+}
