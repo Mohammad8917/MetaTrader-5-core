@@ -170,7 +170,7 @@ func reconstructStrictDeal(
 		return nil, rejectedDeal(inputIndex, deal, "invalid deal fields or side/type mismatch")
 	}
 	if deal.Entry == contracts.DealEntryOutBy {
-		return applyStrictCloseBy(mode, positions, deals, index, from, handledCloseBy, inputIndex)
+		return applyStrictCloseBy(mode, positions, deals, index, from, handledCloseBy, inputIndex, originalIndexes)
 	}
 	cost := deal.Commission + deal.Fee - deal.Swap
 	if !finite(cost) {
@@ -197,6 +197,7 @@ func applyStrictCloseBy(
 	from time.Time,
 	handledCloseBy []bool,
 	inputIndex int,
+	originalIndexes map[uint64]int,
 ) ([]Trade, error) {
 	deal := deals[index]
 	if mode != contracts.AccountMarginModeRetailHedging {
@@ -206,7 +207,16 @@ func applyStrictCloseBy(
 	if pairIndex < 0 {
 		return nil, rejectedDeal(inputIndex, deal, "no unique reciprocal close-by execution pair")
 	}
-	pairTrades, accepted := applyCloseByPair(positions, deal, deals[pairIndex], from)
+	pairDeal := deals[pairIndex]
+	pairInputIndex := originalIndexes[pairDeal.Ticket]
+	skip, pairTypeErr := validateStrictDealType(pairDeal, pairInputIndex)
+	if pairTypeErr != nil {
+		return nil, pairTypeErr
+	}
+	if skip || !validDealInput(pairDeal) {
+		return nil, rejectedDeal(pairInputIndex, pairDeal, "close-by pair contains an invalid trading deal")
+	}
+	pairTrades, accepted := applyCloseByPair(positions, deal, pairDeal, from)
 	if !accepted {
 		return nil, rejectedDeal(inputIndex, deal, "close-by pair failed position or accounting validation")
 	}

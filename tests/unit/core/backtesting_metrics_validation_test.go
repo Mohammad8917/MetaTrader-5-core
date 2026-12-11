@@ -334,3 +334,34 @@ func TestReconstructDealsValidatedOrdersEqualTimeDealsByTicket(t *testing.T) {
 		t.Fatalf("equal-time ticket ordering = trades=%#v open=%#v", trades, open)
 	}
 }
+
+// A strict close-by execution consumes both reciprocal deal records at once.
+// The paired record must therefore satisfy the same non-empty DEAL_TYPE
+// contract as the first record; legacy permissive validation is not sufficient.
+func TestReconstructDealsValidatedRejectsCloseByPairWithEmptyDealTypeAtomically(t *testing.T) {
+	at := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	long := deal(401, 3301, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
+	short := deal(402, 3302, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, at)
+	first := deal(403, 3301, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
+	first.PositionByID, first.OrderTicket = 3302, 9900
+	second := deal(404, 3302, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
+	second.PositionByID, second.OrderTicket = 3301, 9900
+	second.Type = ""
+
+	trades, open, err := metrics.ReconstructDealsValidated(
+		contracts.AccountMarginModeRetailHedging,
+		[]contracts.Deal{long, short, first, second},
+		time.Time{},
+	)
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("empty paired close-by deal type error = %v, want ErrRejectedDeal", err)
+	}
+	var rejection *metrics.DealReconstructionError
+	if !errors.As(err, &rejection) || rejection.Index != 3 ||
+		rejection.Ticket != 404 || rejection.Entry != contracts.DealEntryOutBy {
+		t.Fatalf("paired close-by rejection = %#v, want input index 3 and ticket 404", rejection)
+	}
+	if trades != nil || len(open) != 0 {
+		t.Fatalf("invalid close-by history returned partial state: trades=%#v open=%#v", trades, open)
+	}
+}
