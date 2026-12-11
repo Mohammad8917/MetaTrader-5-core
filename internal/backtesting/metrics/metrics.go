@@ -362,17 +362,31 @@ func applyDealEntryOut(
 	cost float64,
 	from time.Time,
 ) (Trade, bool) {
+	trade, closed, _ := applyDealEntryOutDetailed(position, deal, cost, from)
+	return trade, closed
+}
+
+// applyDealEntryOutDetailed separates acceptance from full closure so strict
+// reconstruction can report rejected transitions without misclassifying a
+// valid partial close as rejected.
+func applyDealEntryOutDetailed(
+	position *OpenPosition,
+	deal contracts.Deal,
+	cost float64,
+	from time.Time,
+) (Trade, bool, bool) {
 	if position == nil || position.Symbol != deal.Symbol ||
 		position.Side == deal.Side || deal.Volume > position.Quantity+position.Peak*1e-9 {
-		return Trade{}, false
+		return Trade{}, false, false
 	}
 	if !validDealClose(position, deal.Volume, deal.Price, deal.Profit, cost) {
-		return Trade{}, false
+		return Trade{}, false, false
 	}
-	return closeDealPosition(
+	trade, closed := closeDealPosition(
 		position, deal.Volume, deal.Price, deal.Profit, cost,
 		dealExitReason(deal.Reason, "deal_out"), deal.ExecutedAt, from,
 	)
+	return trade, closed, true
 }
 
 // applyDealEntryInOut applies a netting reversal atomically. All calculations

@@ -99,3 +99,24 @@ func TestDealIdentityErrorFormatsBothIdentityFailures(t *testing.T) {
 		t.Fatalf("duplicate-ticket error = %q, want %q", got, want)
 	}
 }
+
+func TestReconstructDealsValidatedRejectsUnsupportedCloseByAndReversalModes(t *testing.T) {
+	at := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	closeBy := deal(1001, 3901, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, at)
+	closeBy.PositionByID = 3902
+	_, _, err := metrics.ReconstructDealsValidated(
+		contracts.AccountMarginModeRetailNetting, []contracts.Deal{closeBy}, time.Time{},
+	)
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("netting close-by error = %v, want ErrRejectedDeal", err)
+	}
+
+	entry := deal(1002, 3903, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
+	reversal := deal(1003, 3903, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 110, at.Add(time.Minute))
+	_, _, err = metrics.ReconstructDealsValidated(
+		contracts.AccountMarginModeRetailHedging, []contracts.Deal{entry, reversal}, time.Time{},
+	)
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("hedging reversal error = %v, want ErrRejectedDeal", err)
+	}
+}
