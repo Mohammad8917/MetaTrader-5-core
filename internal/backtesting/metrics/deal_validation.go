@@ -121,14 +121,12 @@ func reconstructDealsStrict(
 		if comparison := a.ExecutedAt.Compare(b.ExecutedAt); comparison != 0 {
 			return comparison
 		}
-		switch {
-		case a.Ticket < b.Ticket:
+		// DEAL_TICKET uniqueness was validated before sorting, so equal-time
+		// records always have a strict, deterministic ticket order.
+		if a.Ticket < b.Ticket {
 			return -1
-		case a.Ticket > b.Ticket:
-			return 1
-		default:
-			return 0
 		}
+		return 1
 	})
 
 	var closed []Trade

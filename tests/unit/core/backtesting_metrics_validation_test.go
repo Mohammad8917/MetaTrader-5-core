@@ -262,3 +262,24 @@ func TestDealReconstructionErrorSupportsErrorsIs(t *testing.T) {
 		t.Fatalf("errors.Is(%v, ErrRejectedDeal) = false", err)
 	}
 }
+
+func TestReconstructDealsValidatedOrdersEqualTimeDealsByTicket(t *testing.T) {
+	at := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	entry := deal(1101, 4001, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
+	exit := dealWithProfit(1102, 4001, contracts.DealEntryOut, 1, 101, at, 1)
+	otherEntry := deal(1103, 4002, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, at)
+
+	trades, open, err := metrics.ReconstructDealsValidated(
+		contracts.AccountMarginModeRetailNetting,
+		[]contracts.Deal{entry, otherEntry, exit},
+		time.Time{},
+	)
+	if err != nil {
+		t.Fatalf("equal-time history rejected: %v", err)
+	}
+	if len(trades) != 1 || trades[0].PositionID != 4001 ||
+		len(open) != 1 || open[4002] == nil {
+		t.Fatalf("equal-time ticket ordering = trades=%#v open=%#v", trades, open)
+	}
+}
+
