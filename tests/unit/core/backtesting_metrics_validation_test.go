@@ -127,10 +127,16 @@ func TestReconstructDealsValidatedReportsRejectedTransitionWithoutPartialState(t
 	entry := deal(201, 3101, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
 	invalidExit := deal(202, 3101, contracts.OrderSideBuy, contracts.DealEntryOut, 1, 101, at.Add(time.Minute))
 	trades, open, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry, invalidExit}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("error = %v, want ErrRejectedDeal", err) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("error = %v, want ErrRejectedDeal", err)
+	}
 	var rejection *metrics.DealReconstructionError
-	if !errors.As(err, &rejection) || rejection.Index != 1 || rejection.Ticket != 202 || rejection.Entry != contracts.DealEntryOut || rejection.Reason == "" { t.Fatalf("rejection details = %#v", rejection) }
-	if trades != nil || len(open) != 0 { t.Fatalf("rejected history returned partial state: trades=%#v open=%#v", trades, open) }
+	if !errors.As(err, &rejection) || rejection.Index != 1 || rejection.Ticket != 202 || rejection.Entry != contracts.DealEntryOut || rejection.Reason == "" {
+		t.Fatalf("rejection details = %#v", rejection)
+	}
+	if trades != nil || len(open) != 0 {
+		t.Fatalf("rejected history returned partial state: trades=%#v open=%#v", trades, open)
+	}
 }
 
 func TestReconstructDealsValidatedIgnoresKnownNonTradingDealsAndAcceptsPartialClose(t *testing.T) {
@@ -141,8 +147,12 @@ func TestReconstructDealsValidatedIgnoresKnownNonTradingDealsAndAcceptsPartialCl
 	partial := dealWithProfit(303, 3201, contracts.DealEntryOut, 1, 101, at.Add(time.Minute), 1)
 	final := dealWithProfit(304, 3201, contracts.DealEntryOut, 1, 102, at.Add(2*time.Minute), 2)
 	trades, open, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry, balance, partial, final}, time.Time{})
-	if err != nil { t.Fatalf("valid history rejected: %v", err) }
-	if len(trades) != 1 || len(open) != 0 || trades[0].Quantity != 2 || trades[0].Gross != 3 { t.Fatalf("strict partial-close reconstruction = trades=%#v open=%#v", trades, open) }
+	if err != nil {
+		t.Fatalf("valid history rejected: %v", err)
+	}
+	if len(trades) != 1 || len(open) != 0 || trades[0].Quantity != 2 || trades[0].Gross != 3 {
+		t.Fatalf("strict partial-close reconstruction = trades=%#v open=%#v", trades, open)
+	}
 }
 
 func TestReconstructDealsValidatedAcceptsCloseByPair(t *testing.T) {
@@ -154,8 +164,12 @@ func TestReconstructDealsValidatedAcceptsCloseByPair(t *testing.T) {
 	second := deal(404, 3302, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
 	second.PositionByID, second.OrderTicket = 3301, 9900
 	trades, open, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailHedging, []contracts.Deal{long, short, first, second}, time.Time{})
-	if err != nil { t.Fatalf("valid close-by pair rejected: %v", err) }
-	if len(trades) != 2 || len(open) != 0 { t.Fatalf("strict close-by reconstruction = trades=%#v open=%#v", trades, open) }
+	if err != nil {
+		t.Fatalf("valid close-by pair rejected: %v", err)
+	}
+	if len(trades) != 2 || len(open) != 0 {
+		t.Fatalf("strict close-by reconstruction = trades=%#v open=%#v", trades, open)
+	}
 }
 
 func TestReconstructDealsValidatedRejectsUnpairedCloseBy(t *testing.T) {
@@ -164,8 +178,12 @@ func TestReconstructDealsValidatedRejectsUnpairedCloseBy(t *testing.T) {
 	closeBy := deal(502, 3401, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
 	closeBy.PositionByID = 3402
 	trades, open, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailHedging, []contracts.Deal{entry, closeBy}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("error = %v, want ErrRejectedDeal for unpaired close-by", err) }
-	if trades != nil || len(open) != 0 { t.Fatalf("unpaired close-by returned partial state: trades=%#v open=%#v", trades, open) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("error = %v, want ErrRejectedDeal for unpaired close-by", err)
+	}
+	if trades != nil || len(open) != 0 {
+		t.Fatalf("unpaired close-by returned partial state: trades=%#v open=%#v", trades, open)
+	}
 }
 
 func TestReconstructDealsValidatedRejectsCloseByWithoutBothOpenPositions(t *testing.T) {
@@ -176,8 +194,12 @@ func TestReconstructDealsValidatedRejectsCloseByWithoutBothOpenPositions(t *test
 	second := deal(603, 3502, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, at.Add(time.Minute))
 	second.PositionByID, second.OrderTicket = 3501, 9910
 	trades, open, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailHedging, []contracts.Deal{entry, first, second}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("error = %v, want ErrRejectedDeal for missing paired position", err) }
-	if trades != nil || len(open) != 0 { t.Fatalf("invalid close-by returned partial state: trades=%#v open=%#v", trades, open) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("error = %v, want ErrRejectedDeal for missing paired position", err)
+	}
+	if trades != nil || len(open) != 0 {
+		t.Fatalf("invalid close-by returned partial state: trades=%#v open=%#v", trades, open)
+	}
 }
 
 func TestReconstructDealsValidatedRejectsUnsupportedAndMalformedDealTypes(t *testing.T) {
@@ -185,14 +207,20 @@ func TestReconstructDealsValidatedRejectsUnsupportedAndMalformedDealTypes(t *tes
 	unknownType := deal(701, 3601, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
 	unknownType.Type = contracts.DealType("UNKNOWN")
 	_, _, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{unknownType}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("unknown deal type error = %v, want ErrRejectedDeal", err) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("unknown deal type error = %v, want ErrRejectedDeal", err)
+	}
 	malformed := deal(702, 3602, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
 	malformed.Type = contracts.DealTypeSell
 	_, _, err = metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{malformed}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("side/type mismatch error = %v, want ErrRejectedDeal", err) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("side/type mismatch error = %v, want ErrRejectedDeal", err)
+	}
 	unsupportedEntry := deal(703, 3603, contracts.OrderSideBuy, contracts.DealEntry("UNKNOWN"), 1, 100, at)
 	_, _, err = metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{unsupportedEntry}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("unsupported entry error = %v, want ErrRejectedDeal", err) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("unsupported entry error = %v, want ErrRejectedDeal", err)
+	}
 }
 
 func TestReconstructDealsValidatedRejectsNonFiniteCostsAndPositionConflicts(t *testing.T) {
@@ -200,11 +228,15 @@ func TestReconstructDealsValidatedRejectsNonFiniteCostsAndPositionConflicts(t *t
 	overflowCost := deal(801, 3701, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
 	overflowCost.Commission, overflowCost.Fee = math.MaxFloat64, math.MaxFloat64
 	_, _, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{overflowCost}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("non-finite cost error = %v, want ErrRejectedDeal", err) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("non-finite cost error = %v, want ErrRejectedDeal", err)
+	}
 	first := deal(802, 3702, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
 	conflict := deal(803, 3702, contracts.OrderSideSell, contracts.DealEntryIn, 1, 101, at.Add(time.Minute))
 	_, _, err = metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{first, conflict}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("position conflict error = %v, want ErrRejectedDeal", err) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("position conflict error = %v, want ErrRejectedDeal", err)
+	}
 }
 
 func TestReconstructDealsValidatedAcceptsNettingReversal(t *testing.T) {
@@ -213,14 +245,22 @@ func TestReconstructDealsValidatedAcceptsNettingReversal(t *testing.T) {
 	reversal := deal(902, 3801, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 110, at.Add(time.Minute))
 	reversal.Profit = 10
 	trades, open, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry, reversal}, time.Time{})
-	if err != nil { t.Fatalf("valid netting reversal rejected: %v", err) }
-	if len(trades) != 1 || len(open) != 1 || open[3801] == nil || open[3801].Side != contracts.OrderSideSell || open[3801].Quantity != 1 { t.Fatalf("strict reversal reconstruction = trades=%#v open=%#v", trades, open) }
+	if err != nil {
+		t.Fatalf("valid netting reversal rejected: %v", err)
+	}
+	if len(trades) != 1 || len(open) != 1 || open[3801] == nil || open[3801].Side != contracts.OrderSideSell || open[3801].Quantity != 1 {
+		t.Fatalf("strict reversal reconstruction = trades=%#v open=%#v", trades, open)
+	}
 }
 
 func TestDealReconstructionErrorSupportsErrorsIs(t *testing.T) {
 	err := &metrics.DealReconstructionError{Index: 3, Ticket: 1003, Entry: contracts.DealEntryOut, Reason: "position mismatch"}
-	if got, want := err.Error(), `deals[3] ticket 1003 entry "OUT" rejected: position mismatch`; got != want { t.Fatalf("reconstruction error = %q, want %q", got, want) }
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("errors.Is(%v, ErrRejectedDeal) = false", err) }
+	if got, want := err.Error(), `deals[3] ticket 1003 entry "OUT" rejected: position mismatch`; got != want {
+		t.Fatalf("reconstruction error = %q, want %q", got, want)
+	}
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("errors.Is(%v, ErrRejectedDeal) = false", err)
+	}
 }
 
 func TestReconstructDealsValidatedRejectsUnsupportedCloseByAndReversalModes(t *testing.T) {
@@ -228,9 +268,13 @@ func TestReconstructDealsValidatedRejectsUnsupportedCloseByAndReversalModes(t *t
 	closeBy := deal(1001, 3901, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, at)
 	closeBy.PositionByID = 3902
 	_, _, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{closeBy}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("netting close-by error = %v, want ErrRejectedDeal", err) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("netting close-by error = %v, want ErrRejectedDeal", err)
+	}
 	entry := deal(1002, 3903, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
 	reversal := deal(1003, 3903, contracts.OrderSideSell, contracts.DealEntryInOut, 2, 110, at.Add(time.Minute))
 	_, _, err = metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailHedging, []contracts.Deal{entry, reversal}, time.Time{})
-	if !errors.Is(err, metrics.ErrRejectedDeal) { t.Fatalf("hedging reversal error = %v, want ErrRejectedDeal", err) }
+	if !errors.Is(err, metrics.ErrRejectedDeal) {
+		t.Fatalf("hedging reversal error = %v, want ErrRejectedDeal", err)
+	}
 }
