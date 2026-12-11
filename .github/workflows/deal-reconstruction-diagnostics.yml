@@ -7,6 +7,7 @@ on:
       - "transfer/reconstruct-deals-refactor-batch02"
       - "transfer/reconstruct-deals-refactor-batch03"
       - "transfer/reconstruct-deals-hardening"
+      - "transfer/reconstruct-deals-sequence-fuzz"
   workflow_dispatch:
 
 permissions:
