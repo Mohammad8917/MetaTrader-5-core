@@ -282,4 +282,3 @@ func TestReconstructDealsValidatedOrdersEqualTimeDealsByTicket(t *testing.T) {
 		t.Fatalf("equal-time ticket ordering = trades=%#v open=%#v", trades, open)
 	}
 }
-
