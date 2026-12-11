@@ -33,8 +33,19 @@ type Snapshot struct {
 // ProfitSummary reports filled trades closed since the start of the requested
 // period. Broker-booked account profit is kept separate from awaiting trades.
 func ProfitSummary(snapshot Snapshot, since time.Time) (string, bool) {
+	closed := closedTrades(snapshot.Trades, since)
+	if len(closed) == 0 {
+		return "", false
+	}
+	account := snapshot.AccountCurrency != "" || hasAccountProfit(closed)
+	currency := initialProfitCurrency(snapshot, account)
+	totals, currency := calculateProfitTotals(closed, account, currency)
+	return formatProfitSummary(snapshot.Pair, totals, currency, since), true
+}
+
+func closedTrades(trades []Trade, since time.Time) []Trade {
 	var closed []Trade
-	for _, trade := range snapshot.Trades {
+	for _, trade := range trades {
 		if trade.Status != "FILLED" || (trade.Profit == 0 && trade.ProfitValue == 0) {
 			continue
 		}
@@ -43,65 +54,85 @@ func ProfitSummary(snapshot Snapshot, since time.Time) (string, bool) {
 		}
 		closed = append(closed, trade)
 	}
-	if len(closed) == 0 {
-		return "", false
-	}
+	return closed
+}
 
-	account := snapshot.AccountCurrency != "" || slices.ContainsFunc(closed, func(trade Trade) bool {
+func hasAccountProfit(trades []Trade) bool {
+	return slices.ContainsFunc(trades, func(trade Trade) bool {
 		return trade.AccountProfit != nil
 	})
-	currency := snapshot.AccountCurrency
-	switch {
-	case account:
-	case snapshot.Simulated:
-		currency = snapshot.Quote + " (simulated)"
-	default:
-		currency = snapshot.Quote
-	}
+}
 
-	var trades, wins, losses, awaited int
-	var profit, grossProfit, grossLoss float64
+func initialProfitCurrency(snapshot Snapshot, account bool) string {
+	if account {
+		return snapshot.AccountCurrency
+	}
+	if snapshot.Simulated {
+		return snapshot.Quote + " (simulated)"
+	}
+	return snapshot.Quote
+}
+
+type profitTotals struct {
+	trades      int
+	wins        int
+	losses      int
+	awaited     int
+	profit      float64
+	grossProfit float64
+	grossLoss   float64
+}
+
+func calculateProfitTotals(closed []Trade, account bool, currency string) (profitTotals, string) {
+	var totals profitTotals
 	for _, trade := range closed {
 		value := trade.ProfitValue
 		if account {
 			if trade.AccountProfit == nil {
-				awaited++
+				totals.awaited++
 				continue
 			}
 			value = *trade.AccountProfit
 			currency = cmp.Or(trade.AccountCurrency, currency)
 		}
-		trades++
-		profit += value
-		if value > 0 || (value == 0 && trade.Profit > 0) {
-			wins++
-			grossProfit += value
-		} else {
-			losses++
-			grossLoss -= value
-		}
+		totals.add(value, trade.Profit)
 	}
+	return totals, currency
+}
 
+func (totals *profitTotals) add(value, tradeProfit float64) {
+	totals.trades++
+	totals.profit += value
+	if value > 0 || (value == 0 && tradeProfit > 0) {
+		totals.wins++
+		totals.grossProfit += value
+		return
+	}
+	totals.losses++
+	totals.grossLoss -= value
+}
+
+func formatProfitSummary(pair string, totals profitTotals, currency string, since time.Time) string {
 	factor := "∞"
-	if grossLoss > 0 {
-		factor = strconv.FormatFloat(grossProfit/grossLoss, 'f', 2, 64)
-	} else if grossProfit == 0 {
+	if totals.grossLoss > 0 {
+		factor = strconv.FormatFloat(totals.grossProfit/totals.grossLoss, 'f', 2, 64)
+	} else if totals.grossProfit == 0 {
 		factor = "0.00"
 	}
 	rate := 0.0
-	if trades > 0 {
-		rate = float64(wins) / float64(trades) * 100
+	if totals.trades > 0 {
+		rate = float64(totals.wins) / float64(totals.trades) * 100
 	}
 	summary := fmt.Sprintf("PAIR: %s\nTrades: %d (%d wins, %d losses, %.1f%%)\nProfit: %s\nProfit factor: %s",
-		snapshot.Pair, trades, wins, losses, rate,
-		strings.TrimSpace(fmt.Sprintf("%.2f %s", profit, currency)), factor)
-	if awaited > 0 {
-		summary += fmt.Sprintf("\nAwaiting the broker: %d trade(s), their result not booked yet", awaited)
+		pair, totals.trades, totals.wins, totals.losses, rate,
+		strings.TrimSpace(fmt.Sprintf("%.2f %s", totals.profit, currency)), factor)
+	if totals.awaited > 0 {
+		summary += fmt.Sprintf("\nAwaiting the broker: %d trade(s), their result not booked yet", totals.awaited)
 	}
 	if !since.IsZero() {
 		summary += "\nSince: " + since.UTC().Format("2006-01-02 15:04") + " UTC"
 	}
-	return summary, true
+	return summary
 }
 
 func closedAt(trade Trade) int64 {
