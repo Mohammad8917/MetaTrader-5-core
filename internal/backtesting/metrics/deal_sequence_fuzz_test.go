@@ -30,7 +30,7 @@ func FuzzReconstructDealsValidatedSequences(f *testing.F) {
 			scenario, volume, entryPrice, exitPrice, start,
 		)
 		trades, positions, err := ReconstructDealsValidated(
-			contracts.AccountMarginModeRetailNetting, deals, time.Time{},
+			marginModeForSequence(scenario), deals, time.Time{},
 		)
 
 		if scenario == 4 {
