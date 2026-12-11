@@ -85,6 +85,7 @@ func ReconstructDealsValidated(
 	}
 
 	firstSeen := make(map[uint64]int, len(deals))
+	originalIndexes := make(map[uint64]int, len(deals))
 	for index, deal := range deals {
 		if deal.Ticket == 0 {
 			return nil, positions, &DealIdentityError{
@@ -101,9 +102,10 @@ func ReconstructDealsValidated(
 			}
 		}
 		firstSeen[deal.Ticket] = index
+		originalIndexes[deal.Ticket] = index
 	}
 
-	trades, reconstructed, err := reconstructDealsStrict(mode, deals, from)
+	trades, reconstructed, err := reconstructDealsStrict(mode, deals, from, originalIndexes)
 	if err != nil {
 		return nil, positions, err
 	}
@@ -114,8 +116,28 @@ func reconstructDealsStrict(
 	mode contracts.AccountMarginMode,
 	deals []contracts.Deal,
 	from time.Time,
+	originalIndexes map[uint64]int,
 ) ([]Trade, map[uint64]*OpenPosition, error) {
 	positions := make(map[uint64]*OpenPosition)
+	sorted := sortDealsByExecutionIdentity(deals)
+	var closed []Trade
+	handledCloseBy := make([]bool, len(sorted))
+	for index, deal := range sorted {
+		if handledCloseBy[index] {
+			continue
+		}
+		dealTrades, err := reconstructStrictDeal(
+			mode, positions, sorted, index, from, handledCloseBy, originalIndexes[deal.Ticket],
+		)
+		if err != nil {
+			return nil, positions, err
+		}
+		closed = append(closed, dealTrades...)
+	}
+	return closed, positions, nil
+}
+
+func sortDealsByExecutionIdentity(deals []contracts.Deal) []contracts.Deal {
 	sorted := slices.Clone(deals)
 	slices.SortStableFunc(sorted, func(a, b contracts.Deal) int {
 		if comparison := a.ExecutedAt.Compare(b.ExecutedAt); comparison != 0 {
@@ -128,74 +150,107 @@ func reconstructDealsStrict(
 		}
 		return 1
 	})
+	return sorted
+}
 
-	var closed []Trade
-	handledCloseBy := make([]bool, len(sorted))
-	for index, deal := range sorted {
-		if handledCloseBy[index] {
-			continue
-		}
-		if deal.Type != "" && !deal.Type.IsTrading() {
-			if isKnownNonTradingDealType(deal.Type) {
-				continue
-			}
-			return nil, positions, rejectedDeal(index, deal, "unknown deal type")
-		}
-		if !validDealInput(deal) {
-			return nil, positions, rejectedDeal(index, deal, "invalid deal fields or side/type mismatch")
-		}
-
-		if deal.Entry == contracts.DealEntryOutBy {
-			if mode != contracts.AccountMarginModeRetailHedging {
-				return nil, positions, rejectedDeal(index, deal, "close-by requires a retail hedging account")
-			}
-			pairIndex := findCloseByPair(sorted, index)
-			if pairIndex < 0 {
-				return nil, positions, rejectedDeal(index, deal, "no unique reciprocal close-by execution pair")
-			}
-			pairTrades, accepted := applyCloseByPair(positions, deal, sorted[pairIndex], from)
-			if !accepted {
-				return nil, positions, rejectedDeal(index, deal, "close-by pair failed position or accounting validation")
-			}
-			handledCloseBy[pairIndex] = true
-			closed = append(closed, pairTrades...)
-			continue
-		}
-
-		cost := deal.Commission + deal.Fee - deal.Swap
-		if !finite(cost) {
-			return nil, positions, rejectedDeal(index, deal, "non-finite deal costs")
-		}
-		position := positions[deal.PositionID]
-		switch deal.Entry {
-		case contracts.DealEntryIn:
-			if !applyDealEntryIn(mode, positions, deal, cost) {
-				return nil, positions, rejectedDeal(index, deal, "entry conflicts with the active position state")
-			}
-		case contracts.DealEntryOut:
-			trade, fullyClosed, accepted := applyDealEntryOutDetailed(position, deal, cost, from)
-			if !accepted {
-				return nil, positions, rejectedDeal(index, deal, "exit does not validly reduce the referenced position")
-			}
-			if fullyClosed {
-				delete(positions, deal.PositionID)
-			}
-			if trade.Symbol != "" {
-				closed = append(closed, trade)
-			}
-		case contracts.DealEntryInOut:
-			trade, accepted := applyDealEntryInOut(mode, positions, position, deal, from)
-			if !accepted {
-				return nil, positions, rejectedDeal(index, deal, "reversal violates netting position or volume constraints")
-			}
-			if trade.Symbol != "" {
-				closed = append(closed, trade)
-			}
-		default:
-			return nil, positions, rejectedDeal(index, deal, "unsupported deal entry")
-		}
+func reconstructStrictDeal(
+	mode contracts.AccountMarginMode,
+	positions map[uint64]*OpenPosition,
+	deals []contracts.Deal,
+	index int,
+	from time.Time,
+	handledCloseBy []bool,
+	inputIndex int,
+) ([]Trade, error) {
+	deal := deals[index]
+	if skip, err := validateStrictDealType(deal, inputIndex); skip || err != nil {
+		return nil, err
 	}
-	return closed, positions, nil
+	if !validDealInput(deal) {
+		return nil, rejectedDeal(inputIndex, deal, "invalid deal fields or side/type mismatch")
+	}
+	if deal.Entry == contracts.DealEntryOutBy {
+		return applyStrictCloseBy(mode, positions, deals, index, from, handledCloseBy, inputIndex)
+	}
+	cost := deal.Commission + deal.Fee - deal.Swap
+	if !finite(cost) {
+		return nil, rejectedDeal(inputIndex, deal, "non-finite deal costs")
+	}
+	return applyStrictPositionTransition(mode, positions, deal, cost, from, inputIndex)
+}
+
+func validateStrictDealType(deal contracts.Deal, inputIndex int) (bool, error) {
+	if deal.Type == "" || deal.Type.IsTrading() {
+		return false, nil
+	}
+	if isKnownNonTradingDealType(deal.Type) {
+		return true, nil
+	}
+	return false, rejectedDeal(inputIndex, deal, "unknown deal type")
+}
+
+func applyStrictCloseBy(
+	mode contracts.AccountMarginMode,
+	positions map[uint64]*OpenPosition,
+	deals []contracts.Deal,
+	index int,
+	from time.Time,
+	handledCloseBy []bool,
+	inputIndex int,
+) ([]Trade, error) {
+	deal := deals[index]
+	if mode != contracts.AccountMarginModeRetailHedging {
+		return nil, rejectedDeal(inputIndex, deal, "close-by requires a retail hedging account")
+	}
+	pairIndex := findCloseByPair(deals, index)
+	if pairIndex < 0 {
+		return nil, rejectedDeal(inputIndex, deal, "no unique reciprocal close-by execution pair")
+	}
+	pairTrades, accepted := applyCloseByPair(positions, deal, deals[pairIndex], from)
+	if !accepted {
+		return nil, rejectedDeal(inputIndex, deal, "close-by pair failed position or accounting validation")
+	}
+	handledCloseBy[pairIndex] = true
+	return pairTrades, nil
+}
+
+func applyStrictPositionTransition(
+	mode contracts.AccountMarginMode,
+	positions map[uint64]*OpenPosition,
+	deal contracts.Deal,
+	cost float64,
+	from time.Time,
+	inputIndex int,
+) ([]Trade, error) {
+	position := positions[deal.PositionID]
+	switch deal.Entry {
+	case contracts.DealEntryIn:
+		if !applyDealEntryIn(mode, positions, deal, cost) {
+			return nil, rejectedDeal(inputIndex, deal, "entry conflicts with the active position state")
+		}
+	case contracts.DealEntryOut:
+		trade, fullyClosed, accepted := applyDealEntryOutDetailed(position, deal, cost, from)
+		if !accepted {
+			return nil, rejectedDeal(inputIndex, deal, "exit does not validly reduce the referenced position")
+		}
+		if fullyClosed {
+			delete(positions, deal.PositionID)
+		}
+		if trade.Symbol != "" {
+			return []Trade{trade}, nil
+		}
+	case contracts.DealEntryInOut:
+		trade, accepted := applyDealEntryInOut(mode, positions, position, deal, from)
+		if !accepted {
+			return nil, rejectedDeal(inputIndex, deal, "reversal violates netting position or volume constraints")
+		}
+		if trade.Symbol != "" {
+			return []Trade{trade}, nil
+		}
+	default:
+		return nil, rejectedDeal(inputIndex, deal, "unsupported deal entry")
+	}
+	return nil, nil
 }
 
 func rejectedDeal(index int, deal contracts.Deal, reason string) *DealReconstructionError {

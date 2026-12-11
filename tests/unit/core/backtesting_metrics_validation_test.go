@@ -126,12 +126,12 @@ func TestReconstructDealsValidatedReportsRejectedTransitionWithoutPartialState(t
 	at := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	entry := deal(201, 3101, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
 	invalidExit := deal(202, 3101, contracts.OrderSideBuy, contracts.DealEntryOut, 1, 101, at.Add(time.Minute))
-	trades, open, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry, invalidExit}, time.Time{})
+	trades, open, err := metrics.ReconstructDealsValidated(contracts.AccountMarginModeRetailNetting, []contracts.Deal{invalidExit, entry}, time.Time{})
 	if !errors.Is(err, metrics.ErrRejectedDeal) {
 		t.Fatalf("error = %v, want ErrRejectedDeal", err)
 	}
 	var rejection *metrics.DealReconstructionError
-	if !errors.As(err, &rejection) || rejection.Index != 1 || rejection.Ticket != 202 || rejection.Entry != contracts.DealEntryOut || rejection.Reason == "" {
+	if !errors.As(err, &rejection) || rejection.Index != 0 || rejection.Ticket != 202 || rejection.Entry != contracts.DealEntryOut || rejection.Reason == "" {
 		t.Fatalf("rejection details = %#v", rejection)
 	}
 	if trades != nil || len(open) != 0 {
