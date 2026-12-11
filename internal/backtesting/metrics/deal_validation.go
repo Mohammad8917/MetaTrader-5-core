@@ -4,7 +4,6 @@ package metrics
 import (
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"time"
 
