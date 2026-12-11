@@ -7,6 +7,11 @@
 github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend/strength.go:27.16,29.3 1
 github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend/strength.go:31.16,33.3 1
 #
+# DMI: directionalIndicators can return an error only if a validated
+# directional average ratio is non-finite. Both averages remain bounded by
+# averageTR, so this propagated-error branch is unreachable for valid inputs.
+github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend/strength.go:35.16,37.3 1
+#
 # DMI: the Wilder-smoothed directional averages remain bounded by averageTR;
 # their ratios are finite and bounded, so this defensive finite guard cannot fire.
 github.com/Mohammad8917/MetaTrader-5-core/internal/analysis/trend/strength.go:93.47,95.5 1
