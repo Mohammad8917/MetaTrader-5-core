@@ -11,33 +11,10 @@ import (
 // indicator and ADX. A zero true range retains the previous DI values, matching
 // the source implementation's missing-value behavior.
 func DMI(high, low, close []float64, diLength, adxSmoothing int) (plusDI, minusDI, adx []float64, err error) {
-	if len(high) != len(low) || len(high) != len(close) {
-		return nil, nil, nil, fmt.Errorf("high, low and close lengths differ: %d, %d, %d",
-			len(high), len(low), len(close))
+	if err := validateDMIInput(high, low, close, diLength, adxSmoothing); err != nil {
+		return nil, nil, nil, err
 	}
-	if diLength < 1 || adxSmoothing < 1 {
-		return nil, nil, nil, fmt.Errorf("DMI lengths must be positive: DI=%d ADX=%d", diLength, adxSmoothing)
-	}
-	n := len(close)
-	plusDM := make([]float64, n)
-	minusDM := make([]float64, n)
-	for i := range close {
-		if !finite(high[i]) || !finite(low[i]) || !finite(close[i]) ||
-			low[i] > high[i] || close[i] < low[i] || close[i] > high[i] {
-			return nil, nil, nil, fmt.Errorf("bar %d has invalid OHLC values", i)
-		}
-		if i == 0 {
-			plusDM[i], minusDM[i] = math.NaN(), math.NaN()
-			continue
-		}
-		up, down := high[i]-high[i-1], low[i-1]-low[i]
-		if up > down && up > 0 {
-			plusDM[i] = up
-		}
-		if down > up && down > 0 {
-			minusDM[i] = down
-		}
-	}
+	plusDM, minusDM := directionalMovement(high, low)
 	tr, err := volatility.TrueRange(high, low, close, false)
 	if err != nil {
 		return nil, nil, nil, err
@@ -54,12 +31,62 @@ func DMI(high, low, close []float64, diLength, adxSmoothing int) (plusDI, minusD
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	plusDI, minusDI, dx, err := directionalIndicators(averageTR, averagePlus, averageMinus)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	adx, err = volatility.WilderMovingAverage(dx, adxSmoothing)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	for i := range adx {
+		adx[i] *= 100
+	}
+	return plusDI, minusDI, adx, nil
+}
 
-	plusDI = make([]float64, n)
-	minusDI = make([]float64, n)
-	dx := make([]float64, n)
-	lastPlus, lastMinus := math.NaN(), math.NaN()
+func validateDMIInput(high, low, close []float64, diLength, adxSmoothing int) error {
+	if len(high) != len(low) || len(high) != len(close) {
+		return fmt.Errorf("high, low and close lengths differ: %d, %d, %d",
+			len(high), len(low), len(close))
+	}
+	if diLength < 1 || adxSmoothing < 1 {
+		return fmt.Errorf("DMI lengths must be positive: DI=%d ADX=%d", diLength, adxSmoothing)
+	}
 	for i := range close {
+		if !finite(high[i]) || !finite(low[i]) || !finite(close[i]) ||
+			low[i] > high[i] || close[i] < low[i] || close[i] > high[i] {
+			return fmt.Errorf("bar %d has invalid OHLC values", i)
+		}
+	}
+	return nil
+}
+
+func directionalMovement(high, low []float64) ([]float64, []float64) {
+	plusDM := make([]float64, len(high))
+	minusDM := make([]float64, len(high))
+	for i := range high {
+		if i == 0 {
+			plusDM[i], minusDM[i] = math.NaN(), math.NaN()
+			continue
+		}
+		up, down := high[i]-high[i-1], low[i-1]-low[i]
+		if up > down && up > 0 {
+			plusDM[i] = up
+		}
+		if down > up && down > 0 {
+			minusDM[i] = down
+		}
+	}
+	return plusDM, minusDM
+}
+
+func directionalIndicators(averageTR, averagePlus, averageMinus []float64) ([]float64, []float64, []float64, error) {
+	plusDI := make([]float64, len(averageTR))
+	minusDI := make([]float64, len(averageTR))
+	dx := make([]float64, len(averageTR))
+	lastPlus, lastMinus := math.NaN(), math.NaN()
+	for i := range averageTR {
 		if averageTR[i] > 0 && !math.IsNaN(averagePlus[i]) && !math.IsNaN(averageMinus[i]) {
 			lastPlus = (averagePlus[i] / averageTR[i]) * 100
 			lastMinus = (averageMinus[i] / averageTR[i]) * 100
@@ -74,14 +101,7 @@ func DMI(high, low, close []float64, diLength, adxSmoothing int) (plusDI, minusD
 		}
 		dx[i] = math.Abs(lastPlus-lastMinus) / sum
 	}
-	adx, err = volatility.WilderMovingAverage(dx, adxSmoothing)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	for i := range adx {
-		adx[i] *= 100
-	}
-	return plusDI, minusDI, adx, nil
+	return plusDI, minusDI, dx, nil
 }
 
 func finite(value float64) bool {
