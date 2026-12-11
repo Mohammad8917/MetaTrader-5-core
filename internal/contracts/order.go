@@ -200,8 +200,9 @@ const (
 
 // Deal is one broker execution. A single order may produce multiple deals;
 // position identity and entry semantics therefore belong to the deal record.
-// PositionByID is normalized from ORDER_POSITION_BY_ID on the linked order;
-// it is not a standalone DEAL_* property.
+// PositionByID is normalized from ORDER_POSITION_ID and ORDER_POSITION_BY_ID
+// on the linked close-by order, relative to this deal's DEAL_POSITION_ID; it
+// is not a standalone DEAL_* property.
 type Deal struct {
 	Ticket       uint64
 	OrderTicket  uint64
