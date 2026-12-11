@@ -6,6 +6,7 @@ on:
       - "transfer/reconstruct-deals-refactor-batch01"
       - "transfer/reconstruct-deals-refactor-batch02"
       - "transfer/reconstruct-deals-refactor-batch03"
+      - "transfer/reconstruct-deals-hardening"
   workflow_dispatch:
 
 permissions:

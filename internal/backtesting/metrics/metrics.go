@@ -258,6 +258,10 @@ func finite(value float64) bool {
 // the old trade segment and starts a new segment under the same identifier.
 // Gross uses broker-reported DEAL_PROFIT in account currency. Entry and exit
 // prices remain volume-weighted descriptive fields, not a substitute for P&L.
+//
+// ReconstructDeals is the permissive compatibility API: it does not validate
+// DEAL_TICKET identity and silently ignores malformed trading transitions.
+// MT5 history ingestion must use ReconstructDealsValidated.
 func ReconstructDeals(mode contracts.AccountMarginMode, deals []contracts.Deal, from time.Time) ([]Trade, map[uint64]*OpenPosition) {
 	positions := make(map[uint64]*OpenPosition)
 	if !mode.IsValid() {
