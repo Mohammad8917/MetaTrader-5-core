@@ -127,7 +127,7 @@ func reconstructDealsStrict(
 			continue
 		}
 		dealTrades, err := reconstructStrictDeal(
-			mode, positions, sorted, index, from, handledCloseBy, originalIndexes[deal.Ticket],
+			mode, positions, sorted, index, from, handledCloseBy, originalIndexes[deal.Ticket], originalIndexes,
 		)
 		if err != nil {
 			return nil, positions, err
@@ -161,6 +161,7 @@ func reconstructStrictDeal(
 	from time.Time,
 	handledCloseBy []bool,
 	inputIndex int,
+	originalIndexes map[uint64]int,
 ) ([]Trade, error) {
 	deal := deals[index]
 	if skip, err := validateStrictDealType(deal, inputIndex); skip || err != nil {
