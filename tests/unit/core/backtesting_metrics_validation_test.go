@@ -202,6 +202,58 @@ func TestReconstructDealsValidatedRejectsCloseByWithoutBothOpenPositions(t *test
 	}
 }
 
+func TestReconstructDealsValidatedRejectsEmptyDealTypeWithoutChangingLegacyCompatibility(t *testing.T) {
+	at := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+
+	t.Run("entry", func(t *testing.T) {
+		entry := deal(690, 3590, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
+		entry.Type = ""
+		trades, open, err := metrics.ReconstructDealsValidated(
+			contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry}, time.Time{},
+		)
+		if !errors.Is(err, metrics.ErrRejectedDeal) {
+			t.Fatalf("empty entry deal type error = %v, want ErrRejectedDeal", err)
+		}
+		var rejection *metrics.DealReconstructionError
+		if !errors.As(err, &rejection) || rejection.Index != 0 || rejection.Ticket != 690 {
+			t.Fatalf("empty entry rejection = %#v, want input index 0 and ticket 690", rejection)
+		}
+		if trades != nil || len(open) != 0 {
+			t.Fatalf("empty entry returned partial reconstruction: trades=%#v open=%#v", trades, open)
+		}
+	})
+
+	t.Run("exit", func(t *testing.T) {
+		entry := deal(691, 3591, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
+		exit := dealWithProfit(692, 3591, contracts.DealEntryOut, 1, 101, at.Add(time.Minute), 1)
+		exit.Type = ""
+		trades, open, err := metrics.ReconstructDealsValidated(
+			contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry, exit}, time.Time{},
+		)
+		if !errors.Is(err, metrics.ErrRejectedDeal) {
+			t.Fatalf("empty exit deal type error = %v, want ErrRejectedDeal", err)
+		}
+		var rejection *metrics.DealReconstructionError
+		if !errors.As(err, &rejection) || rejection.Index != 1 || rejection.Ticket != 692 {
+			t.Fatalf("empty exit rejection = %#v, want input index 1 and ticket 692", rejection)
+		}
+		if trades != nil || len(open) != 0 {
+			t.Fatalf("empty exit returned partial reconstruction: trades=%#v open=%#v", trades, open)
+		}
+	})
+
+	t.Run("legacy compatibility", func(t *testing.T) {
+		entry := deal(693, 3592, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
+		entry.Type = ""
+		trades, open := metrics.ReconstructDeals(
+			contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry}, time.Time{},
+		)
+		if len(trades) != 0 || open[3592] == nil || open[3592].Quantity != 1 {
+			t.Fatalf("legacy compatibility changed for empty deal type: trades=%#v open=%#v", trades, open)
+		}
+	})
+}
+
 func TestReconstructDealsValidatedRejectsUnsupportedAndMalformedDealTypes(t *testing.T) {
 	at := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	unknownType := deal(701, 3601, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, at)
