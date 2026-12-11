@@ -88,41 +88,44 @@ func EfficiencyRatio(closes []float64, length int) []float64 {
 // rescaled-range method used by XTrader. It returns NaN for invalid prices or
 // fewer than two usable sub-period sizes.
 func HurstExponent(closes []float64) float64 {
+	returns, valid := logReturns(closes)
+	if !valid {
+		return math.NaN()
+	}
+	xs, ys := rescaledRangeScales(returns)
+	if len(xs) < 2 {
+		return math.NaN()
+	}
+	value := regressionSlope(xs, ys)
+	if !finite(value) {
+		return math.NaN()
+	}
+	return value
+}
+
+func logReturns(closes []float64) ([]float64, bool) {
 	returns := make([]float64, 0, len(closes))
 	for i := 1; i < len(closes); i++ {
 		if !finite(closes[i]) || !finite(closes[i-1]) || closes[i] <= 0 || closes[i-1] <= 0 {
-			return math.NaN()
+			return nil, false
 		}
 		returns = append(returns, math.Log(closes[i])-math.Log(closes[i-1]))
 	}
-	n := len(returns)
+	return returns, true
+}
+
+func rescaledRangeScales(returns []float64) ([]float64, []float64) {
 	var xs, ys []float64
+	n := len(returns)
 	for size := 8; size <= n/2; size *= 2 {
 		var sum float64
 		var count int
 		for end := n; end-size >= 0; end -= size {
-			chunk := returns[end-size : end]
-			var mean float64
-			for _, value := range chunk {
-				mean += value
-			}
-			mean /= float64(size)
-			var cumulative, high, low, variance float64
-			for k, value := range chunk {
-				cumulative += value - mean
-				if k == 0 || cumulative > high {
-					high = cumulative
-				}
-				if k == 0 || cumulative < low {
-					low = cumulative
-				}
-				variance += (value - mean) * (value - mean)
-			}
-			deviation := math.Sqrt(variance / float64(size))
-			if deviation == 0 || !finite(deviation) {
+			ratio, usable := rescaledRange(returns[end-size:end], size)
+			if !usable {
 				continue
 			}
-			sum += (high - low) / deviation
+			sum += ratio
 			count++
 		}
 		if count > 0 && sum > 0 && finite(sum) {
@@ -130,11 +133,34 @@ func HurstExponent(closes []float64) float64 {
 			ys = append(ys, math.Log(sum/float64(count))-math.Log(expectedRS(size)))
 		}
 	}
-	if len(xs) < 2 {
-		return math.NaN()
+	return xs, ys
+}
+
+func rescaledRange(chunk []float64, size int) (float64, bool) {
+	var mean float64
+	for _, value := range chunk {
+		mean += value
 	}
-	// xs are logarithms of distinct powers-of-two scales, so their variance
-	// is positive whenever at least two usable scales exist.
+	mean /= float64(size)
+	var cumulative, high, low, variance float64
+	for k, value := range chunk {
+		cumulative += value - mean
+		if k == 0 || cumulative > high {
+			high = cumulative
+		}
+		if k == 0 || cumulative < low {
+			low = cumulative
+		}
+		variance += (value - mean) * (value - mean)
+	}
+	deviation := math.Sqrt(variance / float64(size))
+	if deviation == 0 || !finite(deviation) {
+		return 0, false
+	}
+	return (high - low) / deviation, true
+}
+
+func regressionSlope(xs, ys []float64) float64 {
 	var meanX, meanY float64
 	for i := range xs {
 		meanX += xs[i]
@@ -147,11 +173,7 @@ func HurstExponent(closes []float64) float64 {
 		covariance += (xs[i] - meanX) * (ys[i] - meanY)
 		variance += (xs[i] - meanX) * (xs[i] - meanX)
 	}
-	value := 0.5 + covariance/variance
-	if !finite(value) {
-		return math.NaN()
-	}
-	return value
+	return 0.5 + covariance/variance
 }
 
 func expectedRS(n int) float64 {
