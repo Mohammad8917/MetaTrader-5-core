@@ -653,6 +653,59 @@ func TestReconstructDealsPairsRepeatedCloseByExecutionsByOrderTicket(t *testing.
 	}
 }
 
+func TestReconstructDealsValidatesSideIndependentlyOfType(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+
+	invalidEntry := deal(1, 2801, contracts.OrderSide("INVALID"), contracts.DealEntryIn, 1, 100, start)
+	invalidEntry.Type = ""
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging, []contracts.Deal{invalidEntry}, time.Time{})
+	if len(trades) != 0 || len(open) != 0 {
+		t.Fatalf("invalid side with empty type opened a position: trades=%#v open=%#v", trades, open)
+	}
+
+	validEntry := deal(2, 2802, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	validEntry.Type = ""
+	invalidExit := deal(3, 2802, contracts.OrderSide("INVALID"), contracts.DealEntryOut, 1, 101, start.Add(time.Minute))
+	invalidExit.Type = ""
+	trades, open = metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
+		[]contracts.Deal{validEntry, invalidExit}, time.Time{})
+	if len(trades) != 0 || len(open) != 1 || open[2802] == nil ||
+		open[2802].Side != contracts.OrderSideBuy || open[2802].Quantity != 1 {
+		t.Fatalf("invalid side with empty type altered a valid position: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsAllowsEmptyTypeWithValidSide(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	entry := deal(1, 2803, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	entry.Type = ""
+	exit := dealWithProfit(2, 2803, contracts.DealEntryOut, 1, 101, start.Add(time.Minute), 1)
+	exit.Type = ""
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailNetting, []contracts.Deal{entry, exit}, time.Time{})
+	if len(trades) != 1 || len(open) != 0 || trades[0].Gross != 1 {
+		t.Fatalf("valid sides with empty deal types were rejected: trades=%#v open=%#v", trades, open)
+	}
+}
+
+func TestReconstructDealsDoesNotPairCloseByWithPartiallyMissingOrderTicket(t *testing.T) {
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	long := deal(1, 2804, contracts.OrderSideBuy, contracts.DealEntryIn, 1, 100, start)
+	short := deal(2, 2805, contracts.OrderSideSell, contracts.DealEntryIn, 1, 110, start)
+	first := deal(3, 2804, contracts.OrderSideSell, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	first.PositionByID = 2805
+	first.OrderTicket = 0
+	second := deal(4, 2805, contracts.OrderSideBuy, contracts.DealEntryOutBy, 1, 105, start.Add(time.Minute))
+	second.PositionByID = 2804
+	second.OrderTicket = 2900
+
+	trades, open := metrics.ReconstructDeals(contracts.AccountMarginModeRetailHedging,
+		[]contracts.Deal{long, short, first, second}, time.Time{})
+	if len(trades) != 0 || len(open) != 2 || open[2804] == nil || open[2805] == nil ||
+		open[2804].Quantity != 1 || open[2805].Quantity != 1 {
+		t.Fatalf("close-by legs with incomplete order identity were paired: trades=%#v open=%#v", trades, open)
+	}
+}
+
 func TestDealTypeIsTradingOnlyForBuyAndSell(t *testing.T) {
 	cases := []struct {
 		dealType contracts.DealType

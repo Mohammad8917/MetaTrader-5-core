@@ -468,6 +468,7 @@ func applyDealEntryIn(
 
 func validDealInput(deal contracts.Deal) bool {
 	return deal.PositionID != 0 && deal.Symbol != "" &&
+		(deal.Side == contracts.OrderSideBuy || deal.Side == contracts.OrderSideSell) &&
 		(deal.Type == "" ||
 			(deal.Type.IsTrading() &&
 				((deal.Type == contracts.DealTypeBuy && deal.Side == contracts.OrderSideBuy) ||
@@ -484,9 +485,12 @@ func findCloseByPair(deals []contracts.Deal, index int) int {
 	}
 	match := -1
 	for candidateIndex, candidate := range deals {
-		sameExecution := candidate.ExecutedAt.Equal(deal.ExecutedAt)
-		if candidate.OrderTicket != 0 && deal.OrderTicket != 0 {
+		sameExecution := false
+		switch {
+		case candidate.OrderTicket != 0 && deal.OrderTicket != 0:
 			sameExecution = candidate.OrderTicket == deal.OrderTicket
+		case candidate.OrderTicket == 0 && deal.OrderTicket == 0:
+			sameExecution = candidate.ExecutedAt.Equal(deal.ExecutedAt)
 		}
 		if candidateIndex == index || !sameExecution || candidate.Entry != contracts.DealEntryOutBy ||
 			candidate.PositionID != deal.PositionByID || candidate.PositionByID != deal.PositionID ||
