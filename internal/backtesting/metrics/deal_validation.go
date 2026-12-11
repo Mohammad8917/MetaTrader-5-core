@@ -180,7 +180,7 @@ func reconstructStrictDeal(
 }
 
 func validateStrictDealType(deal contracts.Deal, inputIndex int) (bool, error) {
-	if deal.Type == "" || deal.Type.IsTrading() {
+	if deal.Type.IsTrading() {
 		return false, nil
 	}
 	if isKnownNonTradingDealType(deal.Type) {
