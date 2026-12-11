@@ -84,3 +84,18 @@ func TestReconstructDealsValidatedRejectsInvalidMarginMode(t *testing.T) {
 		t.Fatalf("invalid mode returned results: trades=%#v open=%#v", trades, open)
 	}
 }
+
+func TestDealIdentityErrorFormatsBothIdentityFailures(t *testing.T) {
+	zero := &metrics.DealIdentityError{Index: 4, Kind: metrics.ErrZeroDealTicket}
+	if got, want := zero.Error(), "deals[4]: deal ticket is zero"; got != want {
+		t.Fatalf("zero-ticket error = %q, want %q", got, want)
+	}
+
+	duplicate := &metrics.DealIdentityError{
+		Index: 5, FirstIndex: 2, Ticket: 88, Kind: metrics.ErrDuplicateDealTicket,
+	}
+	if got, want := duplicate.Error(),
+		"deals[5]: duplicate deal ticket 88 (first seen at deals[2])"; got != want {
+		t.Fatalf("duplicate-ticket error = %q, want %q", got, want)
+	}
+}
