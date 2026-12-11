@@ -23,7 +23,7 @@ func FuzzReconstructDealsValidatedSequences(f *testing.F) {
 		scenario, volume, entryPrice, exitPrice := sequenceFuzzParameters(data)
 		start := time.Unix(1_800_000_000, 0).UTC()
 		deals := sequenceFuzzScenario(scenario, volume, entryPrice, exitPrice, start)
-		verifySequenceFuzzResult(t, scenario, deals)
+		verifySequenceFuzzResult(t, scenario, volume, deals)
 	})
 }
 
@@ -35,7 +35,7 @@ func sequenceFuzzParameters(data []byte) (byte, float64, float64, float64) {
 	return scenario, volume, entryPrice, exitPrice
 }
 
-func verifySequenceFuzzResult(t *testing.T, scenario byte, deals []contracts.Deal) {
+func verifySequenceFuzzResult(t *testing.T, scenario byte, volume float64, deals []contracts.Deal) {
 	t.Helper()
 	trades, positions, err := ReconstructDealsValidated(
 		marginModeForSequence(scenario), deals, time.Time{},
@@ -48,7 +48,7 @@ func verifySequenceFuzzResult(t *testing.T, scenario byte, deals []contracts.Dea
 		t.Fatalf("valid multi-deal scenario %d rejected: %v", scenario, err)
 	}
 	assertSequencePermutationInvariant(t, scenario, deals, trades, positions)
-	assertSequenceResult(t, scenario, volumeFromSequence(deals), trades, positions)
+	assertSequenceResult(t, scenario, volume, trades, positions)
 }
 
 func assertRejectedSequenceIsAtomic(
@@ -112,21 +112,6 @@ func assertSequenceResult(
 		if len(trades) != 2 || len(positions) != 0 {
 			t.Fatalf("close-by result: trades=%#v positions=%#v", trades, positions)
 		}
-	}
-}
-
-func volumeFromSequence(deals []contracts.Deal) float64 {
-	if len(deals) == 0 {
-		return 0
-	}
-	switch deals[0].Entry {
-	case contracts.DealEntryIn:
-		if len(deals) > 1 && deals[1].Entry == contracts.DealEntryIn {
-			return deals[0].Volume
-		}
-		return deals[0].Volume
-	default:
-		return deals[0].Volume
 	}
 }
 
