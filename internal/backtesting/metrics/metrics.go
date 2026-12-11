@@ -105,7 +105,7 @@ func ExitReason(order contracts.Order, own map[int64]string) string {
 // ReconstructTrades preserves the legacy XTrader order-only, symbol-keyed
 // reconstruction API. It does not model MT5 hedging or deal-level execution;
 // MT5 callers must use ReconstructDeals with the detected account margin mode.
-// Deprecated: use ReconstructDeals for MT5 order/deal/position history.
+// Deprecated: use ReconstructDealsValidated for MT5 order/deal/position history.
 func ReconstructTrades(orders []contracts.Order, from time.Time, ownExitReasons map[int64]string) ([]Trade, map[string]*OpenPosition) {
 	sorted := slices.Clone(orders)
 	slices.SortStableFunc(sorted, func(a, b contracts.Order) int {
