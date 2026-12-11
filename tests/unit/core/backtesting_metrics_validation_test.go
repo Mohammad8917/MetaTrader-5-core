@@ -262,5 +262,3 @@ func TestDealReconstructionErrorSupportsErrorsIs(t *testing.T) {
 		t.Fatalf("errors.Is(%v, ErrRejectedDeal) = false", err)
 	}
 }
-
-
