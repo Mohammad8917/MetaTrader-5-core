@@ -20,65 +20,114 @@ func FuzzReconstructDealsValidatedSequences(f *testing.F) {
 	f.Add([]byte{4, 2, 11, 31, 47})
 
 	f.Fuzz(func(t *testing.T, data []byte) {
-		scenario := byteAt(data, 0) % 5
-		volume := 0.25 + float64(byteAt(data, 1)%8)*0.25
-		entryPrice := 100 + float64(byteAt(data, 2))
-		exitPrice := entryPrice + 1 + float64(byteAt(data, 3)%20)/10
+		scenario, volume, entryPrice, exitPrice := sequenceFuzzParameters(data)
 		start := time.Unix(1_800_000_000, 0).UTC()
-
-		deals := sequenceFuzzScenario(
-			scenario, volume, entryPrice, exitPrice, start,
-		)
-		trades, positions, err := ReconstructDealsValidated(
-			marginModeForSequence(scenario), deals, time.Time{},
-		)
-
-		if scenario == 4 {
-			if !errors.Is(err, ErrRejectedDeal) {
-				t.Fatalf("invalid multi-deal history error = %v, want ErrRejectedDeal", err)
-			}
-			if trades != nil || len(positions) != 0 {
-				t.Fatalf("rejected history exposed partial results: trades=%#v positions=%#v", trades, positions)
-			}
-			return
-		}
-		if err != nil {
-			t.Fatalf("valid multi-deal scenario %d rejected: %v", scenario, err)
-		}
-
-		permuted := slices.Clone(deals)
-		slices.Reverse(permuted)
-		permutedTrades, permutedPositions, err := ReconstructDealsValidated(
-			marginModeForSequence(scenario), permuted, time.Time{},
-		)
-		if err != nil {
-			t.Fatalf("permuted valid scenario %d rejected: %v", scenario, err)
-		}
-		if !reflect.DeepEqual(trades, permutedTrades) ||
-			!reflect.DeepEqual(positions, permutedPositions) {
-			t.Fatalf("input permutation changed reconstruction: trades=%#v positions=%#v; permuted trades=%#v positions=%#v",
-				trades, positions, permutedTrades, permutedPositions)
-		}
-
-		switch scenario {
-		case 0, 1:
-			if len(trades) != 1 || len(positions) != 0 {
-				t.Fatalf("closed netting scenario result: trades=%#v positions=%#v", trades, positions)
-			}
-		case 2:
-			position := positions[7001]
-			if len(trades) != 1 || len(positions) != 1 || position == nil ||
-				position.Side != contracts.OrderSideSell || position.Quantity != volume {
-				t.Fatalf("netting reversal result: trades=%#v positions=%#v", trades, positions)
-			}
-		case 3:
-			// Close-by is a hedging-only operation; its mode is selected by
-			// marginModeForSequence below.
-			if len(trades) != 2 || len(positions) != 0 {
-				t.Fatalf("close-by result: trades=%#v positions=%#v", trades, positions)
-			}
-		}
+		deals := sequenceFuzzScenario(scenario, volume, entryPrice, exitPrice, start)
+		verifySequenceFuzzResult(t, scenario, deals)
 	})
+}
+
+func sequenceFuzzParameters(data []byte) (byte, float64, float64, float64) {
+	scenario := byteAt(data, 0) % 5
+	volume := 0.25 + float64(byteAt(data, 1)%8)*0.25
+	entryPrice := 100 + float64(byteAt(data, 2))
+	exitPrice := entryPrice + 1 + float64(byteAt(data, 3)%20)/10
+	return scenario, volume, entryPrice, exitPrice
+}
+
+func verifySequenceFuzzResult(t *testing.T, scenario byte, deals []contracts.Deal) {
+	t.Helper()
+	trades, positions, err := ReconstructDealsValidated(
+		marginModeForSequence(scenario), deals, time.Time{},
+	)
+	if scenario == 4 {
+		assertRejectedSequenceIsAtomic(t, trades, positions, err)
+		return
+	}
+	if err != nil {
+		t.Fatalf("valid multi-deal scenario %d rejected: %v", scenario, err)
+	}
+	assertSequencePermutationInvariant(t, scenario, deals, trades, positions)
+	assertSequenceResult(t, scenario, volumeFromSequence(deals), trades, positions)
+}
+
+func assertRejectedSequenceIsAtomic(
+	t *testing.T,
+	trades []Trade,
+	positions map[uint64]*OpenPosition,
+	err error,
+) {
+	t.Helper()
+	if !errors.Is(err, ErrRejectedDeal) {
+		t.Fatalf("invalid multi-deal history error = %v, want ErrRejectedDeal", err)
+	}
+	if trades != nil || len(positions) != 0 {
+		t.Fatalf("rejected history exposed partial results: trades=%#v positions=%#v", trades, positions)
+	}
+}
+
+func assertSequencePermutationInvariant(
+	t *testing.T,
+	scenario byte,
+	deals []contracts.Deal,
+	trades []Trade,
+	positions map[uint64]*OpenPosition,
+) {
+	t.Helper()
+	permuted := slices.Clone(deals)
+	slices.Reverse(permuted)
+	permutedTrades, permutedPositions, err := ReconstructDealsValidated(
+		marginModeForSequence(scenario), permuted, time.Time{},
+	)
+	if err != nil {
+		t.Fatalf("permuted valid scenario %d rejected: %v", scenario, err)
+	}
+	if !reflect.DeepEqual(trades, permutedTrades) ||
+		!reflect.DeepEqual(positions, permutedPositions) {
+		t.Fatalf("input permutation changed reconstruction: trades=%#v positions=%#v; permuted trades=%#v positions=%#v",
+			trades, positions, permutedTrades, permutedPositions)
+	}
+}
+
+func assertSequenceResult(
+	t *testing.T,
+	scenario byte,
+	volume float64,
+	trades []Trade,
+	positions map[uint64]*OpenPosition,
+) {
+	t.Helper()
+	switch scenario {
+	case 0, 1:
+		if len(trades) != 1 || len(positions) != 0 {
+			t.Fatalf("closed netting scenario result: trades=%#v positions=%#v", trades, positions)
+		}
+	case 2:
+		position := positions[7001]
+		if len(trades) != 1 || len(positions) != 1 || position == nil ||
+			position.Side != contracts.OrderSideSell || position.Quantity != volume {
+			t.Fatalf("netting reversal result: trades=%#v positions=%#v", trades, positions)
+		}
+	case 3:
+		if len(trades) != 2 || len(positions) != 0 {
+			t.Fatalf("close-by result: trades=%#v positions=%#v", trades, positions)
+		}
+	}
+}
+
+func volumeFromSequence(deals []contracts.Deal) float64 {
+	if len(deals) == 0 {
+		return 0
+	}
+	switch deals[0].Entry {
+	case contracts.DealEntryIn:
+		if len(deals) > 1 && deals[1].Entry == contracts.DealEntryIn {
+			return deals[0].Volume
+		}
+		return deals[0].Volume
+	default:
+		return deals[0].Volume
+	}
 }
 
 func sequenceFuzzScenario(
